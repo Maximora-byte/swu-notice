@@ -1,0 +1,129 @@
+name: swu-notice
+
+services:
+  atrust:
+    image: ${ATRUST_IMAGE:-hagb/docker-atrust:latest}
+    restart: unless-stopped
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    sysctls:
+      net.ipv4.conf.default.route_localnet: "1"
+    environment:
+      PASSWORD: ${ATRUST_VNC_PASSWORD:?Set ATRUST_VNC_PASSWORD}
+      URLWIN: "1"
+      TZ: Asia/Shanghai
+    volumes:
+      - atrust_data:/root
+    ports:
+      - "127.0.0.1:54631:54631"
+      - "127.0.0.1:5901:5901"
+    expose:
+      - "1080"
+      - "8888"
+    networks:
+      - swu-internal
+
+  we-mp-rss:
+    image: ${WEMPRSS_IMAGE:-ghcr.io/rachelos/we-mp-rss:latest}
+    restart: unless-stopped
+    environment:
+      DB: ${WEMPRSS_DB:-sqlite:///data/we_mp_rss.db}
+      USERNAME: ${WEMPRSS_USERNAME:-admin}
+      PASSWORD: ${WEMPRSS_PASSWORD:-}
+      SECRET_KEY: ${WEMPRSS_SECRET_KEY:?Set WEMPRSS_SECRET_KEY}
+      TZ: Asia/Shanghai
+    volumes:
+      - wemprss_data:/app/data
+    ports:
+      - "127.0.0.1:8001:8001"
+    networks:
+      - swu-internal
+
+  swu-notice:
+    build:
+      context: ../service
+    restart: unless-stopped
+    init: true
+    environment:
+      DATA_DIR: /data
+      PUBLIC_DIR: /public
+      PUBLIC_MCP_ENABLED: ${PUBLIC_MCP_ENABLED:-false}
+      ATRUST_PROXY_URL: ${ATRUST_PROXY_URL-http://atrust:8888}
+      ATRUST_PROBE_URL: ${ATRUST_PROBE_URL:-https://www.swu.edu.cn/tzgg.htm}
+      ATRUST_ERROR_THRESHOLD: ${ATRUST_ERROR_THRESHOLD:-4}
+      WEMPRSS_BASE_URL: ${WEMPRSS_BASE_URL-http://we-mp-rss:8001}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:4321}
+      FETCH_INTERVAL_MINUTES: ${FETCH_INTERVAL_MINUTES:-30}
+      KEEPALIVE_INTERVAL_SECONDS: ${KEEPALIVE_INTERVAL_SECONDS:-600}
+      DIGEST_TIMES: ${DIGEST_TIMES:-08:30,18:30}
+      DWS_ENABLED: ${DWS_ENABLED:-false}
+      DWS_BIN: ${DWS_BIN:-dws}
+      DWS_PROFILE: ${DWS_PROFILE:-}
+      DWS_CONFIG_DIR: /var/lib/swu-dws/config
+      DWS_KEYCHAIN_DIR: /var/lib/swu-dws/keychain
+      FEISHU_ENABLED: ${FEISHU_ENABLED:-false}
+      LARK_BIN: ${LARK_BIN:-lark-cli}
+      FEISHU_IDENTITY: ${FEISHU_IDENTITY:-user}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      OPENAI_PROXY: ${OPENAI_PROXY:-}
+      OPENAI_ALLOW_PRIVATE_IM: ${OPENAI_ALLOW_PRIVATE_IM:-false}
+      AI_BACKFILL_BATCH: ${AI_BACKFILL_BATCH:-15}
+      SMTP_HOST: ${SMTP_HOST:-smtp.qiye.aliyun.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_TLS: ${SMTP_TLS:-ssl}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_TO: ${MAIL_TO:-}
+    volumes:
+      - swu_data:/data
+      - dws_config:/var/lib/swu-dws
+      - lark_config:/var/lib/swu-home/.lark-cli
+      - type: bind
+        source: ${SWU_NOTICE_CONFIG_DIR:-../service/config}
+        target: /app/config
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${SWU_PUBLIC_DIR:-/srv/swu-notice/public}
+        target: /public
+        bind:
+          create_host_path: false
+    networks:
+      - swu-internal
+
+  swu-notice-mcp:
+    profiles: ["mcp"]
+    build: ../agent
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:8765:8765"]
+    networks: [public-agent]
+    volumes:
+      - type: bind
+        source: ${SWU_PUBLIC_DIR:-/srv/swu-notice/public}
+        target: /public
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  atrust_data:
+  wemprss_data:
+  swu_data:
+  dws_config:
+  lark_config:
+
+# A project-private bridge with outbound access for school sites, OpenAI and SMTP.
+networks:
+  public-agent:
+    driver: bridge
+  swu-internal:
+    driver: bridge

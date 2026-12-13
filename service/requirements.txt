@@ -1,0 +1,11 @@
+httpx[socks]==0.28.1
+beautifulsoup4==4.15.0
+PyYAML==6.0.3
+openai==2.54.0
+tzdata==2026.4
+
+# Constrain transitive dependencies with OSV findings.
+anyio==4.15.1
+certifi==2026.11.20
+idna==3.19
+tqdm==4.70.1

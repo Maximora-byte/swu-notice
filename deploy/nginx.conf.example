@@ -1,0 +1,52 @@
+# Replace the example hostname, paths and certificate before enabling this file.
+limit_req_zone $binary_remote_addr zone=swu_mcp:10m rate=10r/s;
+server {
+    listen 443 ssl;
+    server_name notice.example.cn;
+
+    ssl_certificate /etc/letsencrypt/live/notice.example.cn/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/notice.example.cn/privkey.pem;
+    root /srv/swu-notice/site;
+    index index.html;
+    autoindex off;
+
+    location = /llms.txt {
+        alias /srv/swu-notice/public/llms.txt;
+        default_type text/plain;
+        charset utf-8;
+        add_header Cache-Control "public, max-age=120";
+        add_header X-Content-Type-Options nosniff always;
+    }
+
+    # Remove this location when the MCP profile is disabled.
+    location = /mcp {
+        limit_req zone=swu_mcp burst=20 nodelay;
+        limit_req_status 429;
+        client_max_body_size 64k;
+        proxy_buffering off;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_pass http://127.0.0.1:8765/mcp;
+    }
+
+    location ~ ^/data/(?<notice_export>agent-index\.json|notices\.json|sources\.json|metadata\.json|rss\.xml|ddl\.ics)$ {
+        alias /srv/swu-notice/public/$notice_export;
+        types {
+            application/json json;
+            application/rss+xml xml;
+            text/calendar ics;
+        }
+        default_type application/octet-stream;
+        add_header Cache-Control "public, max-age=120";
+        add_header X-Content-Type-Options nosniff always;
+    }
+
+    location /data/ {
+        return 404;
+    }
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}

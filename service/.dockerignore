@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!requirements.txt
+!config/
+config/*
+!config/profile.yaml
+!config/sources.yaml
+!config/sessions.yaml
+!swu_notice/
+swu_notice/*
+!swu_notice/*.py

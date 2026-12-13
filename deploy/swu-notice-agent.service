@@ -1,0 +1,24 @@
+[Unit]
+Description=SWU public notice MCP
+After=network.target
+
+[Service]
+User=swu-agent
+Group=swu-agent
+WorkingDirectory=/opt/swu-notice-agent/app
+ExecStart=/usr/bin/node /opt/swu-notice-agent/app/dist/cli.mjs serve --public-dir /srv/swu-notice/public --host 127.0.0.1 --port 8765
+Restart=on-failure
+RestartSec=5
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET
+ReadOnlyPaths=/srv/swu-notice/public
+InaccessiblePaths=/var/lib/swu-notice /etc/swu-notice
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

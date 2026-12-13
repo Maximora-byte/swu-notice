@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.astro/
+.env
+.venv/
+data/
+!site/public/data/
+!site/public/data/*.sample.json
+__pycache__/
+*.pyc
+*.db*
+*.sqlite*
+*.pem
+*.key
+cookies/

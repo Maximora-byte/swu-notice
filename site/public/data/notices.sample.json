@@ -1,0 +1,134 @@
+[
+  {
+    "id": "sample-ugs",
+    "title": "本科生期末考试安排通知（示例）",
+    "published_at": "2026-12-08",
+    "source_id": "swu-ugs",
+    "source_name": "本科生院",
+    "source_type": "school",
+    "college": null,
+    "notice_kind": "upcoming",
+    "category": "教务培养",
+    "audience": "全校本科生",
+    "deadline": "2026-12-10 17:00",
+    "summary": "请在截止时间前核对个人考试时间、考场和课程信息。",
+    "ai_summary": true,
+    "url": "https://ugs.swu.edu.cn/sylm/tzgg.htm",
+    "campus_only": false,
+    "audience_profile": {
+      "scope": "school",
+      "roles": [
+        "undergrad"
+      ],
+      "grades": [],
+      "campuses": []
+    }
+  },
+  {
+    "id": "sample-campus",
+    "title": "校园服务系统维护通知（示例）",
+    "published_at": "2026-12-07",
+    "source_id": "swu-main",
+    "source_name": "西南大学",
+    "source_type": "school",
+    "college": null,
+    "url": "https://www.swu.edu.cn/tzgg.htm",
+    "campus_only": true
+  },
+  {
+    "id": "sample-cis",
+    "title": "大学生创新科研项目立项结果公示（示例）",
+    "published_at": "2026-12-06",
+    "source_id": "cis-gztz",
+    "source_name": "计信学院工作通知",
+    "source_type": "college",
+    "college": "计算机与信息科学学院 / 软件学院",
+    "notice_kind": "publicity",
+    "category": "学术科研",
+    "audience": "本科生",
+    "deadline": "2026-12-16",
+    "summary": "现将学院立项评审结果予以公示，有异议请在截止日期前反馈。",
+    "ai_summary": true,
+    "url": "https://cis.swu.edu.cn/sylm/tzgg/gztz.htm",
+    "campus_only": false,
+    "audience_profile": {
+      "scope": "college",
+      "roles": [
+        "undergrad"
+      ],
+      "grades": [],
+      "campuses": []
+    }
+  },
+  {
+    "id": "sample-wechat",
+    "title": "校园读书分享活动精彩回顾（示例）",
+    "published_at": "2026-12-05",
+    "source_id": "wechat-swu",
+    "source_name": "西南大学微信公众号",
+    "source_type": "wechat",
+    "college": null,
+    "notice_kind": "report",
+    "category": "学生活动",
+    "audience": "全校学生",
+    "deadline": null,
+    "summary": "本期校园读书沙龙顺利举办，多位同学现场分享近期阅读心得。",
+    "ai_summary": true,
+    "url": "https://www.swu.edu.cn/",
+    "campus_only": false
+  },
+  {
+    "id": "sample-cis-interview",
+    "title": "硕士研究生项目现场面试通知（示例）",
+    "published_at": "2026-12-11",
+    "source_id": "cis-gztz",
+    "source_name": "计信学院工作通知",
+    "source_type": "college",
+    "college": "计算机与信息科学学院 / 软件学院",
+    "notice_kind": "upcoming",
+    "category": "学术科研",
+    "audience": "本院 2024 级硕士研究生 · 北碚校区",
+    "deadline": null,
+    "event_date": "2026-12-19 14:30",
+    "audience_profile": {
+      "scope": "college",
+      "roles": [
+        "master"
+      ],
+      "grades": [
+        "2024"
+      ],
+      "campuses": [
+        "beibei"
+      ]
+    },
+    "summary": "12月19日至20日下午面试，报名表须于面试时提交。",
+    "url": "https://cis.swu.edu.cn/sylm/tzgg/gztz.htm",
+    "campus_only": false
+  },
+  {
+    "id": "sample-law-lecture",
+    "title": "法学院跨学科学术讲座（示例）",
+    "published_at": "2026-12-11",
+    "source_id": "college-law",
+    "source_name": "法学院",
+    "source_type": "college",
+    "college": "法学院",
+    "notice_kind": "upcoming",
+    "category": "学术科研",
+    "audience": "全校师生",
+    "deadline": "2026-12-17 17:00",
+    "event_date": "2026-12-21 09:00",
+    "audience_profile": {
+      "scope": "school",
+      "roles": [],
+      "grades": [],
+      "campuses": [
+        "beibei"
+      ]
+    },
+    "summary": "讲座向全校师生开放。请于12月17日17:00前报名，讲座于12月21日09:00开始。",
+    "url": "https://law.swu.edu.cn/",
+    "campus_only": false
+  }
+]

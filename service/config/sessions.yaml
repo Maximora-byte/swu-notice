@@ -1,0 +1,13 @@
+# Use a light, authenticated GET endpoint on the service's own HTTPS hostname.
+sessions:
+  - name: portal
+    enabled: false
+    keepalive_url: https://ywtb.swu.edu.cn/
+    proxy: atrust
+    interval_seconds: 600
+    expired_indicators: {statuses: [401, 403], url_contains: [login], body_contains: [统一身份认证]}
+  - name: campus-web
+    enabled: false
+    keepalive_url: https://ehall.swu.edu.cn/
+    proxy: atrust
+    interval_seconds: 600

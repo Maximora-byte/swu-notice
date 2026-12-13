@@ -1,0 +1,149 @@
+sources:
+  - id: swu-main
+    name: 西南大学
+    type: school
+    adapter: vsb-auto
+    url: https://www.swu.edu.cn/tzgg.htm
+    auto_campus_detect: true
+    proxy: auto
+  - id: swu-ugs
+    name: 本科生院
+    type: school
+    adapter: vsb-auto
+    url: https://ugs.swu.edu.cn/sylm/tzgg.htm
+    selectors:
+      item: div.article-list-item
+      title: a.article-list-title
+      date: div.article-list-date
+  - {id: swu-xsc, name: 学工在线, type: school, adapter: vsb-auto, url: 'https://xsc.swu.edu.cn/index/sylm/tzgg.htm'}
+  - {id: swu-gqt, name: 校团委, type: school, adapter: vsb-auto, url: 'https://gqt.swu.edu.cn/tzgg.htm'}
+  - {id: swu-nic, name: 信息化建设办公室, type: school, adapter: vsb-auto, proxy: auto, url: 'https://nic.swu.edu.cn/index/tzgg.htm'}
+  - id: swu-gjc
+    name: 国际合作与交流处
+    type: school
+    adapter: vsb-auto
+    proxy: auto
+    url: https://gjc.swu.edu.cn/
+    list_url: https://gjc.swu.edu.cn/tzgg.htm
+  - id: swu-career
+    name: 就业网
+    type: school
+    adapter: vsb-auto
+    url: https://swu.cqbys.com/
+    selectors:
+      item: .information-area .content ul.css-con1 li
+      link: 'a[href*="/news/view/aid/"]'
+      date: time
+    body_selector: .aContent
+
+  - id: cis-gztz
+    name: 计信学院工作通知
+    type: college
+    adapter: vsb-auto
+    college: &cis 计算机与信息科学学院 / 软件学院
+    url: https://cis.swu.edu.cn/sylm/tzgg/gztz.htm
+  - {id: cis-hdyg, name: 计信学院活动预告, type: college, adapter: vsb-auto, college: *cis, url: 'https://cis.swu.edu.cn/sylm/hdyg.htm'}
+  - id: cis-bkspy
+    name: 计信学院本科生培养
+    type: college
+    adapter: vsb-auto
+    college: *cis
+    url: https://cis.swu.edu.cn/rcpy1/bkspy.htm
+    selectors:
+      item: 'li[id^="line_u"]'
+      title: .xwx h2 a
+
+  # https://www.swu.edu.cn/zzjg/jxky.htm
+  - id: college-ai
+    name: 人工智能学院
+    college: 人工智能学院
+    url: https://ai.swu.edu.cn/
+    <<: &college {type: college, adapter: vsb-auto, discover_sections: true}
+  - {<<: *college, id: college-ceie, name: 电子信息工程学院, college: 电子信息工程学院, url: 'https://ceie.swu.edu.cn/'}
+  - {<<: *college, id: college-math, name: 数学与统计学院, college: 数学与统计学院, url: 'https://math.swu.edu.cn/'}
+  - {<<: *college, id: college-cem, name: 经济管理学院, college: 经济管理学院, url: 'https://cem.swu.edu.cn/'}
+  - {<<: *college, id: college-law, name: 法学院, college: 法学院, url: 'https://law.swu.edu.cn/'}
+  - {<<: *college, id: college-chinese, name: 文学院, college: 文学院, url: 'https://chinese.swu.edu.cn/'}
+  - {<<: *college, id: college-foreign, name: 外国语学院, college: 外国语学院, url: 'https://foreign.swu.edu.cn/'}
+  - {<<: *college, id: college-his, name: 历史文化学院 / 民族学院, college: 历史文化学院 / 民族学院, url: 'https://his.swu.edu.cn/'}
+  - {<<: *college, id: college-gjxy, name: 国际学院, college: 国际学院, url: 'https://gjxy.swu.edu.cn/'}
+  - {<<: *college, id: college-marxism, name: 马克思主义学院, college: 马克思主义学院, url: 'https://marxism.swu.edu.cn/'}
+  - {<<: *college, id: college-gjzl, name: 国家治理学院, college: 国家治理学院, url: 'https://gjzl.swu.edu.cn/'}
+  - {<<: *college, id: college-smxy, name: 商贸学院, college: 商贸学院, url: 'https://smxy.swu.edu.cn/'}
+  - {<<: *college, id: college-irrs, name: 乡村振兴战略研究院, college: 乡村振兴战略研究院, url: 'https://irrs.swu.edu.cn/'}
+  - {<<: *college, id: college-jyxb, name: 教育学部, college: 教育学部, url: 'https://jyxb.swu.edu.cn/'}
+  - {<<: *college, id: college-psy, name: 心理学部, college: 心理学部, url: 'https://psy.swu.edu.cn/'}
+  - {<<: *college, id: college-cte, name: 教师教育学院, college: 教师教育学院, url: 'https://cte.swu.edu.cn/'}
+  - {<<: *college, id: college-music, name: 音乐学院, college: 音乐学院, url: 'https://music.swu.edu.cn/'}
+  - {<<: *college, id: college-art, name: 美术学院, college: 美术学院, url: 'https://art.swu.edu.cn/'}
+  - {<<: *college, id: college-xwcm, name: 新闻传媒学院, college: 新闻传媒学院, url: 'https://xwcm.swu.edu.cn/'}
+  - {<<: *college, id: college-chemistry, name: 化学化工学院, college: 化学化工学院, url: 'https://chemistry.swu.edu.cn/'}
+  - {<<: *college, id: college-physics, name: 物理科学与技术学院, college: 物理科学与技术学院, url: 'https://physics.swu.edu.cn/'}
+  - {<<: *college, id: college-fmae, name: 材料与能源学院, college: 材料与能源学院, url: 'https://fmae.swu.edu.cn/'}
+  - {<<: *college, id: college-zihuan, name: 资源环境学院, college: 资源环境学院, url: 'https://zihuan.swu.edu.cn/'}
+  - {<<: *college, id: college-geography, name: 地理科学学院, college: 地理科学学院, url: 'https://geography.swu.edu.cn/'}
+  - {<<: *college, id: college-gcjsxy, name: 工程技术学院, college: 工程技术学院, url: 'https://gcjsxy.swu.edu.cn/'}
+  - {<<: *college, id: college-spxy, name: 食品科学学院, college: 食品科学学院, url: 'https://spxy.swu.edu.cn/'}
+  - {<<: *college, id: college-agronomy, name: 农学与生物科技学院, college: 农学与生物科技学院, url: 'https://agronomy.swu.edu.cn/'}
+  - {<<: *college, id: college-zhibao, name: 植物保护学院, college: 植物保护学院, url: 'https://zhibao.swu.edu.cn/'}
+  - {<<: *college, id: college-yyyl, name: 园艺园林学院, college: 园艺园林学院, url: 'https://yyyl.swu.edu.cn/'}
+  - {<<: *college, id: college-csfzswz, name: 蚕桑纺织与生物质科学学院, college: 蚕桑纺织与生物质科学学院, url: 'https://csfzswz.swu.edu.cn/'}
+  - {<<: *college, id: college-dwkj, name: 动物科学技术学院, college: 动物科学技术学院, url: 'https://dwkj.swu.edu.cn/'}
+  - {<<: *college, id: college-dwyx, name: 动物医学院, college: 动物医学院, url: 'https://dwyx.swu.edu.cn/'}
+  - {<<: *college, id: college-scxy, name: 水产学院, college: 水产学院, url: 'https://scxy.swu.edu.cn/'}
+  - {<<: *college, id: college-smkxxy, name: 生命科学学院, college: 生命科学学院, url: 'https://smkxxy.swu.edu.cn/'}
+  - {<<: *college, id: college-pharmacy, name: 药学院 / 中医药学院, college: 药学院 / 中医药学院, url: 'https://pharmacy.swu.edu.cn/'}
+  - {<<: *college, id: college-biosci, name: 前沿交叉学科研究院, college: 前沿交叉学科研究院, url: 'https://biosci.swu.edu.cn/'}
+  - {<<: *college, id: college-mri, name: 医学研究院, college: 医学研究院, url: 'https://mri.swu.edu.cn/'}
+  - {<<: *college, id: college-ylpsy, name: 袁隆平书院, college: 袁隆平书院, url: 'https://ylpsy.swu.edu.cn/'}
+  - {<<: *college, id: college-westa, name: 西塔学院, college: 西塔学院, url: 'https://westa.swu.edu.cn/'}
+
+  # Set list_url and selectors for the authenticated notice list before enabling.
+  - id: campus-portal
+    name: 融合门户
+    type: campus
+    adapter: vsb-auto
+    enabled: false
+    url: https://ywtb.swu.edu.cn/
+    public_url: https://ywtb.swu.edu.cn/
+    visibility: campus_only
+    proxy: atrust
+    session_name: portal
+  - id: campus-office
+    name: 校内办公网公告
+    type: campus
+    adapter: vsb-auto
+    enabled: false
+    url: https://ehall.swu.edu.cn/
+    public_url: https://ehall.swu.edu.cn/
+    visibility: campus_only
+    proxy: atrust
+    session_name: campus-web
+
+  - id: wechat-all
+    name: 微信公众号
+    type: wechat
+    adapter: wemprss
+    requires_env: WEMPRSS_BASE_URL
+    url: http://127.0.0.1:8001/feed/all.json
+
+  # Replace each placeholder ID with the subscription ID shown in we-mp-rss.
+  - {id: wechat-swu, name: 西南大学, type: wechat, adapter: rss, enabled: false, url: 'http://we-mp-rss:8001/feed/SWU_FEED_ID.rss'}
+  - {id: wechat-ugs, name: 西南大学本科生院, type: wechat, adapter: rss, enabled: false, url: 'http://we-mp-rss:8001/feed/UGS_FEED_ID.rss'}
+  - {id: wechat-youth, name: 青春西大, type: wechat, adapter: rss, enabled: false, url: 'http://we-mp-rss:8001/feed/YOUTH_FEED_ID.rss'}
+  - {id: wechat-cis, name: 计信学院官微, type: wechat, adapter: rss, enabled: false, college: *cis, url: 'http://we-mp-rss:8001/feed/CIS_FEED_ID.rss'}
+
+# DWS_ENABLED enables collection using the authenticated West University profile.
+# Keep real conversation IDs in the runtime config outside Git.
+dingtalk:
+  include_groups: []  # Default: INTERNAL_GROUP and 工作通知:西南大学. IDs or name regexes override this scope.
+  exclude_groups: []  # IDs or name regexes, always applied.
+  include_work_notices: true
+  stream_kind: all-group  # Alternatively: at-me.
+
+# Keep real chat IDs in the deployment's runtime configuration.
+feishu:
+  include_groups: []
+  exclude_groups: []
+  exclude_muted: true  # Only used by the user identity.
+  include_external: true

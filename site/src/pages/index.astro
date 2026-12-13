@@ -1,0 +1,298 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const types = [
+  ['all', '全部'],
+  ['school', '学校官网'],
+  ['college', '学院官网'],
+  ['wechat', '微信公众号'],
+  ['campus', '校内限定'],
+] as const;
+
+const timeRanges = [
+  ['0', '全部时间'],
+  ['7', '近 7 天'],
+  ['30', '近 30 天'],
+  ['90', '近 90 天'],
+] as const;
+
+const sortModes = [
+  ['latest', '最新发布'],
+  ['deadline', '截止最近'],
+  ['match', '匹配度优先'],
+] as const;
+
+const noticeKinds = [
+  ['all', '全部性质'],
+  ['upcoming', '通知预告'],
+  ['publicity', '结果公示'],
+  ['report', '往期报道'],
+] as const;
+
+const weekdays = ['一', '二', '三', '四', '五', '六', '日'] as const;
+---
+<Layout>
+  <section class="hero" aria-labelledby="overview">
+    <div class="hero-copy">
+      <h1 id="overview">西南大学通知聚合</h1>
+      <p class="hero-subtitle">汇集校级部门、40 个学院官网和微信公众号的通知。查看公开通知的 AI 摘要和截止时间。</p>
+      <div class="hero-meta">
+        <small>非官方索引，信息以学校官网为准。</small>
+        <small class="sync-status" id="source-status" aria-live="polite"></small>
+      </div>
+    </div>
+    <div class="kpi-grid" aria-label="通知概览统计">
+      <div class="kpi-card">
+        <span class="kpi-label">公开通知总数</span>
+        <strong class="kpi-value" id="stat-public">-</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">近 7 天新增</span>
+        <strong class="kpi-value" id="stat-week">-</strong>
+      </div>
+      <div class="kpi-card kpi-ddl-card" id="stat-ddl-card">
+        <button type="button" class="kpi-ddl-main kpi-ddl" id="stat-ddl" aria-pressed="false">
+          <span class="kpi-label">近期截止 <span class="kpi-arrow" aria-hidden="true">↗</span></span>
+          <strong class="kpi-value" id="stat-ddl-value">-</strong>
+          <span class="kpi-sub">未来 14 天</span>
+        </button>
+        <button type="button" class="kpi-cal-link" id="hero-calendar-btn" title="切换到在线日历">在日历中查看 ↗</button>
+      </div>
+      <button type="button" class="kpi-card kpi-action kpi-campus" id="stat-campus" aria-pressed="false">
+        <span class="kpi-label">校内限定 <span class="kpi-arrow" aria-hidden="true">↗</span></span>
+        <strong class="kpi-value" id="stat-campus-value">-</strong>
+        <span class="kpi-sub">需校园网 / VPN</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="board" aria-label="筛选与浏览通知">
+    <form id="filters" class="command-bar" autocomplete="off">
+      <section class="profile-strip" aria-label="西大画像">
+        <button type="button" id="profile-toggle" class="profile-guide" aria-expanded="false" aria-controls="profile-panel">设置你的西大画像，自动标出匹配度并引导筛选</button>
+        <div class="profile-bar" id="profile-state" hidden>
+          <p id="profile-summary" aria-live="polite"></p>
+          <div class="profile-tools">
+            <button type="button" id="profile-sort" class="text-button">按匹配度排序</button>
+            <button type="button" id="profile-edit" class="text-button" aria-expanded="false" aria-controls="profile-panel">编辑</button>
+            <button type="button" id="profile-clear" class="text-button">清除</button>
+          </div>
+        </div>
+        <div class="profile-panel" id="profile-panel" hidden>
+          <p class="profile-note">所有选项均可留空，画像只保存在此浏览器。</p>
+          <div class="profile-fields">
+            <label>身份<select id="profile-role"></select></label>
+            <label>年级 / 培养阶段<select id="profile-grade"></select></label>
+            <label>搜索学院<input id="profile-college-search" type="search" placeholder="按学院名称搜索" /></label>
+            <label>学院<select id="profile-college"></select></label>
+            <label>校区<select id="profile-campus"></select></label>
+          </div>
+          <fieldset class="profile-topics">
+            <legend>关注主题</legend>
+            <div id="profile-topics" class="profile-topic-options"></div>
+          </fieldset>
+          <div class="profile-tools">
+            <button type="button" id="profile-save" class="quick-pill">保存画像</button>
+            <button type="button" id="profile-example" class="text-button">一键体验</button>
+            <button type="button" id="profile-cancel" class="text-button">取消</button>
+          </div>
+        </div>
+      </section>
+      <div class="command-row-top">
+        <div class="search-box" id="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            id="search"
+            name="q"
+            type="search"
+            placeholder="搜索标题、学院、来源或摘要关键词…"
+            aria-label="搜索通知"
+            autocomplete="off"
+          />
+          <span class="search-hint" id="search-hint" aria-hidden="true">按 <kbd>/</kbd> 搜索</span>
+          <button type="button" id="search-clear" class="search-clear" aria-label="清除搜索关键词" hidden>×</button>
+        </div>
+        <div class="segmented-group">
+          <div class="segmented" id="time-range" role="group" aria-label="时间范围">
+            {timeRanges.map(([days, label]) => (
+              <button type="button" data-days={days} aria-pressed={days === '0' ? 'true' : 'false'}>{label}</button>
+            ))}
+          </div>
+          <div class="segmented" id="sort-mode" role="group" aria-label="排序方式">
+            {sortModes.map(([mode, label]) => (
+              <button type="button" data-sort={mode} hidden={mode === 'match'} aria-pressed={mode === 'latest' ? 'true' : 'false'}>{label}</button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div class="source-types" role="group" aria-label="来源类型">
+        {types.map(([value, label]) => (
+          <button type="button" data-type={value} aria-pressed={value === 'all' ? 'true' : 'false'}>
+            <span class="tab-label">{label}</span>
+            <span class="tab-count">0</span>
+          </button>
+        ))}
+      </div>
+
+      <div class="kind-filter" id="kind-filter">
+        <span class="filter-row-label">内容性质</span>
+        <div class="kind-pills" role="group" aria-label="内容性质">
+          {noticeKinds.map(([value, label]) => (
+            <button type="button" class="kind-pill" data-kind={value} aria-pressed={value === 'all' ? 'true' : 'false'}>
+              <span>{label}</span>
+              <span class="chip-count">0</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div class="category-row" id="category-row" hidden>
+        <span class="filter-row-label">通知分类</span>
+        <div class="category-chips" id="category-chips" role="group" aria-label="通知分类"></div>
+      </div>
+
+      <div class="command-row-actions">
+        <button type="button" id="cis-filter" class="quick-pill" aria-pressed="false">计信学院 / 软件学院</button>
+        <div class="college-picker" id="college-picker">
+          <button
+            type="button"
+            id="college-trigger"
+            class="picker-trigger"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            aria-controls="college-menu"
+          >
+            <span class="picker-label" id="college-trigger-label">按学院筛选 (全部 40 院)</span>
+            <svg class="picker-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <div class="college-menu" id="college-menu" hidden>
+            <div class="college-search-wrap">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              <input
+                type="search"
+                id="college-search"
+                placeholder="搜索学院名称…"
+                aria-label="搜索学院名称"
+                autocomplete="off"
+              />
+            </div>
+            <div class="college-options" id="college-options" role="listbox" aria-label="学院列表"></div>
+          </div>
+        </div>
+        <button type="button" id="has-deadline-btn" class="toggle-pill" aria-pressed="false">
+          <span>仅看有截止</span>
+          <span class="pill-count" id="has-deadline-count">0</span>
+        </button>
+        <button type="button" id="related-only-btn" class="toggle-pill" aria-pressed="false" hidden>
+          <span>仅看与我相关</span>
+          <span class="pill-count" id="related-only-count">0</span>
+        </button>
+        <button type="button" id="ai-only-btn" class="toggle-pill toggle-ai" aria-pressed="false" hidden>
+          <span class="ai-dot" aria-hidden="true"></span>
+          <span>仅看 AI 摘要</span>
+          <span class="pill-count" id="ai-only-count">0</span>
+        </button>
+      </div>
+
+      <div class="active-filters" id="active-filters" hidden>
+        <div class="active-chips" id="active-chips"></div>
+        <button type="button" id="clear-filters" class="clear-filters-btn" hidden>清除全部</button>
+      </div>
+    </form>
+
+    <section id="ddl-strip" class="ddl-strip" aria-labelledby="ddl-strip-heading" hidden>
+      <div class="ddl-strip-header">
+        <h2 id="ddl-strip-heading">14 天内即将截止</h2>
+        <div class="ddl-strip-meta">
+          <span class="ddl-strip-note" id="ddl-strip-note">仅统计公开通知 · 按截止时间升序</span>
+          <button type="button" class="ddl-strip-cal-btn" id="ddl-strip-cal-btn">在日历中查看 ↗</button>
+        </div>
+      </div>
+      <div class="ddl-grid" id="ddl-list"></div>
+      <div class="ddl-strip-footer" id="ddl-strip-footer" hidden>
+        <button type="button" class="ddl-strip-toggle" id="ddl-strip-toggle" aria-expanded="false" aria-controls="ddl-list" hidden></button>
+      </div>
+    </section>
+
+    <section id="notices" class="results" aria-labelledby="results-heading" tabindex="-1">
+      <div class="results-header">
+        <div class="results-title-group">
+          <h2 id="results-heading">通知列表</h2>
+          <p id="list-message" class="list-message" role="status">正在加载通知…</p>
+        </div>
+        <div class="view-switcher segmented" id="view-switcher" role="group" aria-label="视图切换">
+          <button type="button" data-view="list" aria-pressed="true">列表视图</button>
+          <button type="button" data-view="calendar" aria-pressed="false">
+            <span>在线日历</span>
+            <span class="tab-count" id="calendar-view-count">0</span>
+          </button>
+        </div>
+      </div>
+      <button type="button" class="text-button retry-button" id="retry-load" hidden>重新加载</button>
+      <ul id="notice-list" class="notices" aria-label="通知"></ul>
+      <div class="results-footer" id="results-footer">
+        <button type="button" class="load-button" id="show-more" hidden>显示更多</button>
+      </div>
+
+      <div id="calendar-panel" class="calendar-panel" hidden>
+        <div class="cal-toolbar">
+          <div class="cal-nav-group">
+            <div class="cal-nav">
+              <button type="button" class="cal-nav-btn" id="cal-prev" aria-label="上个月" title="上个月">‹</button>
+              <h3 class="cal-month-title" id="cal-month-title">2026年 12月</h3>
+              <button type="button" class="cal-nav-btn" id="cal-next" aria-label="下个月" title="下个月">›</button>
+            </div>
+            <button type="button" class="cal-today-btn" id="cal-today">回到本月</button>
+            <span class="cal-summary-pill" id="cal-month-summary">本月 0 项日程</span>
+          </div>
+          <div class="cal-toolbar-actions">
+            <div class="segmented cal-schedule" role="group" aria-label="日程类型">
+              <button type="button" data-schedule="all" aria-pressed="true">全部日程</button>
+              <button type="button" data-schedule="deadline" aria-pressed="false">仅截止</button>
+              <button type="button" data-schedule="event" aria-pressed="false">仅活动</button>
+            </div>
+            <div class="cal-legend" aria-label="状态图例">
+              <span class="cal-legend-item"><i class="cal-dot is-activity" aria-hidden="true"></i>活动 / 面试</span>
+              <span class="cal-legend-item"><i class="cal-dot is-urgent" aria-hidden="true"></i>3天内</span>
+              <span class="cal-legend-item"><i class="cal-dot is-upcoming" aria-hidden="true"></i>待截止</span>
+              <span class="cal-legend-item"><i class="cal-dot is-expired" aria-hidden="true"></i>已截止</span>
+            </div>
+            <a class="cal-ics-link" href="/data/ddl.ics" title="导出或订阅 .ics 日历文件">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <path d="M16 2v4M8 2v4M3 10h18M12 14v4M9.5 16.5L12 19l2.5-2.5" />
+              </svg>
+              <span>导出 / 订阅 .ics</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="cal-grid-wrap" role="grid" aria-labelledby="cal-month-title">
+          <div class="cal-weekdays" role="row">
+            {weekdays.map((day, idx) => (
+              <div class={`cal-weekday${idx >= 5 ? ' is-weekend' : ''}`} role="columnheader">{day}</div>
+            ))}
+          </div>
+          <div class="cal-grid" id="cal-grid"></div>
+        </div>
+
+        <section class="cal-day-detail" id="calendar-day-detail" aria-live="polite" tabindex="-1"></section>
+        <section class="cal-month-list" id="calendar-month-list" aria-label="本月日程清单"></section>
+      </div>
+
+      <noscript><p class="noscript-note">请启用 JavaScript 以加载和筛选通知。</p></noscript>
+    </section>
+  </section>
+</Layout>
+<script>
+  import '../scripts/app';
+</script>

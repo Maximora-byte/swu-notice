@@ -1,0 +1,33 @@
+/* Shared surfaces and type for the domestic editorial pages. */
+@font-face {
+  font-family: "MatchAll Serif SC";
+  src: url("../fonts/matchall-serif-sc.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+00B7, U+2000-206F, U+3000-303F, U+3400-4DBF, U+4E00-9FFF,
+    U+F900-FAFF, U+FE10-FE6F, U+FF00-FFEF, U+20000-323AF;
+}
+
+:root {
+  --editorial-dark-paper: #141413;
+  --editorial-dark-surface: #1f1e1d;
+  --editorial-dark-rule: #3d3d3a;
+  --editorial-dark-ink: #faf9f5;
+  --editorial-dark-text-secondary: #b0aea5;
+  --editorial-dark-muted: #87867f;
+  --editorial-paper: light-dark(#faf9f5, var(--editorial-dark-paper));
+  --editorial-surface: light-dark(#f5f4ed, var(--editorial-dark-surface));
+  --editorial-secondary: light-dark(#e8e6dc, var(--editorial-dark-rule));
+  --editorial-tint: light-dark(#e8e6dc, var(--editorial-dark-surface));
+  --editorial-ink: light-dark(#141413, var(--editorial-dark-ink));
+  --editorial-text-secondary: light-dark(#30302e, var(--editorial-dark-text-secondary));
+  --editorial-muted: light-dark(#5e5d59, var(--editorial-dark-muted));
+  --editorial-rule: light-dark(#dedcd1, var(--editorial-dark-rule));
+  --editorial-rule-strong: light-dark(#c2c0b6, var(--editorial-dark-rule));
+  --editorial-clay: light-dark(#c6613f, #d97757);
+  --editorial-accent: light-dark(#9f452f, #f1a68d);
+  --editorial-on-accent: light-dark(#fffcf5, #251c17);
+  --editorial-serif: Georgia, "MatchAll Serif SC", "Noto Serif SC", "Songti SC", "STSong", SimSun, serif;
+  --editorial-sans: Inter, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+}

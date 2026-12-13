@@ -1,0 +1,303 @@
+[
+  {
+    "id": "swu-main",
+    "name": "西南大学",
+    "type": "school",
+    "college": null,
+    "last_ok_at": null
+  },
+  {
+    "id": "swu-ugs",
+    "name": "本科生院",
+    "type": "school",
+    "college": null,
+    "last_ok_at": null
+  },
+  {
+    "id": "cis-gztz",
+    "name": "计信学院工作通知",
+    "type": "college",
+    "college": "计算机与信息科学学院 / 软件学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "wechat-swu",
+    "name": "西南大学微信公众号",
+    "type": "wechat",
+    "college": null,
+    "last_ok_at": null
+  },
+  {
+    "id": "ai",
+    "name": "人工智能学院",
+    "type": "college",
+    "college": "人工智能学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "ceie",
+    "name": "电子信息工程学院",
+    "type": "college",
+    "college": "电子信息工程学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "math",
+    "name": "数学与统计学院",
+    "type": "college",
+    "college": "数学与统计学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "cem",
+    "name": "经济管理学院",
+    "type": "college",
+    "college": "经济管理学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "law",
+    "name": "法学院",
+    "type": "college",
+    "college": "法学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "chinese",
+    "name": "文学院",
+    "type": "college",
+    "college": "文学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "foreign",
+    "name": "外国语学院",
+    "type": "college",
+    "college": "外国语学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "his",
+    "name": "历史文化学院 / 民族学院",
+    "type": "college",
+    "college": "历史文化学院 / 民族学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "gjxy",
+    "name": "国际学院",
+    "type": "college",
+    "college": "国际学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "marxism",
+    "name": "马克思主义学院",
+    "type": "college",
+    "college": "马克思主义学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "gjzl",
+    "name": "国家治理学院",
+    "type": "college",
+    "college": "国家治理学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "smxy",
+    "name": "商贸学院",
+    "type": "college",
+    "college": "商贸学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "irrs",
+    "name": "乡村振兴战略研究院",
+    "type": "college",
+    "college": "乡村振兴战略研究院",
+    "last_ok_at": null
+  },
+  {
+    "id": "jyxb",
+    "name": "教育学部",
+    "type": "college",
+    "college": "教育学部",
+    "last_ok_at": null
+  },
+  {
+    "id": "psy",
+    "name": "心理学部",
+    "type": "college",
+    "college": "心理学部",
+    "last_ok_at": null
+  },
+  {
+    "id": "cte",
+    "name": "教师教育学院",
+    "type": "college",
+    "college": "教师教育学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "music",
+    "name": "音乐学院",
+    "type": "college",
+    "college": "音乐学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "art",
+    "name": "美术学院",
+    "type": "college",
+    "college": "美术学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "xwcm",
+    "name": "新闻传媒学院",
+    "type": "college",
+    "college": "新闻传媒学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "chemistry",
+    "name": "化学化工学院",
+    "type": "college",
+    "college": "化学化工学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "physics",
+    "name": "物理科学与技术学院",
+    "type": "college",
+    "college": "物理科学与技术学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "fmae",
+    "name": "材料与能源学院",
+    "type": "college",
+    "college": "材料与能源学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "zihuan",
+    "name": "资源环境学院",
+    "type": "college",
+    "college": "资源环境学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "geography",
+    "name": "地理科学学院",
+    "type": "college",
+    "college": "地理科学学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "gcjsxy",
+    "name": "工程技术学院",
+    "type": "college",
+    "college": "工程技术学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "spxy",
+    "name": "食品科学学院",
+    "type": "college",
+    "college": "食品科学学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "agronomy",
+    "name": "农学与生物科技学院",
+    "type": "college",
+    "college": "农学与生物科技学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "zhibao",
+    "name": "植物保护学院",
+    "type": "college",
+    "college": "植物保护学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "yyyl",
+    "name": "园艺园林学院",
+    "type": "college",
+    "college": "园艺园林学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "csfzswz",
+    "name": "蚕桑纺织与生物质科学学院",
+    "type": "college",
+    "college": "蚕桑纺织与生物质科学学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "dwkj",
+    "name": "动物科学技术学院",
+    "type": "college",
+    "college": "动物科学技术学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "dwyx",
+    "name": "动物医学院",
+    "type": "college",
+    "college": "动物医学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "scxy",
+    "name": "水产学院",
+    "type": "college",
+    "college": "水产学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "smkxxy",
+    "name": "生命科学学院",
+    "type": "college",
+    "college": "生命科学学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "pharmacy",
+    "name": "药学院 / 中医药学院",
+    "type": "college",
+    "college": "药学院 / 中医药学院",
+    "last_ok_at": null
+  },
+  {
+    "id": "biosci",
+    "name": "前沿交叉学科研究院 / 生物学研究中心",
+    "type": "college",
+    "college": "前沿交叉学科研究院 / 生物学研究中心",
+    "last_ok_at": null
+  },
+  {
+    "id": "mri",
+    "name": "医学研究院",
+    "type": "college",
+    "college": "医学研究院",
+    "last_ok_at": null
+  },
+  {
+    "id": "ylpsy",
+    "name": "袁隆平书院",
+    "type": "college",
+    "college": "袁隆平书院",
+    "last_ok_at": null
+  },
+  {
+    "id": "westa",
+    "name": "西塔学院",
+    "type": "college",
+    "college": "西塔学院",
+    "last_ok_at": null
+  }
+]

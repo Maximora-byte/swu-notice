@@ -1,0 +1,102 @@
+---
+import '../styles/global.css';
+
+const siteName = import.meta.env.PUBLIC_SITE_NAME?.trim() || '西南大学通知索引';
+const brandName = import.meta.env.PUBLIC_BRAND_NAME?.trim();
+const brandUrl = import.meta.env.PUBLIC_BRAND_URL?.trim();
+const showBrand = brandName && brandUrl && URL.canParse(brandUrl)
+  && /^https?:\/\//i.test(brandUrl) && !new URL(brandUrl).username && !new URL(brandUrl).password;
+const icp = import.meta.env.PUBLIC_ICP_NUMBER?.trim();
+const police = import.meta.env.PUBLIC_POLICE_NUMBER?.trim();
+const policeCode = police?.match(/\d{14}/)?.[0];
+---
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="浏览西南大学校级通知、40个学院公告与微信公众号动态，提供公开通知 AI 精炼摘要与截止时间追踪。" />
+    <link rel="icon" type="image/png" href="/magnolia-index.png" />
+    <link rel="alternate" type="application/rss+xml" title={siteName} href="/data/rss.xml" />
+    <title>{siteName}</title>
+    <script is:inline>
+      try {
+        const theme = localStorage.getItem('swu-notice-theme');
+        if (theme === 'dark' || theme === 'light') document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#notices">跳到通知列表</a>
+    <header class="masthead">
+      <div class="page-width masthead-inner">
+        <a href="/" class="wordmark">
+          <span class="index-mark" aria-hidden="true"></span>
+          <span class="wordmark-text">{siteName}</span>
+        </a>
+        <div class="masthead-actions">
+          <nav class="header-subs" aria-label="视图与订阅">
+            <button type="button" class="header-link header-cal-btn" id="header-calendar-btn" title="切换到在线日历" aria-pressed="false">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" />
+              </svg>
+              <span>在线日历</span>
+            </button>
+            <a class="header-link" href="/data/rss.xml" target="_blank" rel="noopener noreferrer" title="RSS 订阅">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 11a9 9 0 0 1 9 9" />
+                <path d="M4 4a16 16 0 0 1 16 16" />
+                <circle cx="5" cy="19" r="1.5" fill="currentColor" stroke="none" />
+              </svg>
+              <span>RSS 订阅</span>
+            </a>
+            <a class="header-link" href="/data/ddl.ics" title="订阅 .ics 日历文件">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <path d="M16 2v4M8 2v4M3 10h18M12 14v4M9.5 16.5L12 19l2.5-2.5" />
+              </svg>
+              <span>订阅 .ics</span>
+            </a>
+          </nav>
+          <button type="button" class="icon-button" id="theme-button" aria-label="切换深色模式" title="切换深色模式" hidden>
+            <span class="theme-icon" data-theme-icon="moon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
+              </svg>
+            </span>
+            <span class="theme-icon" data-theme-icon="sun" aria-hidden="true" hidden>
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+            </span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="page-width main-content">
+      <slot />
+    </main>
+    <footer class="page-width footer">
+      <div class="footer-top">
+        <nav aria-label="常用官方链接" class="footer-nav">
+          <strong>常用官方链接</strong>
+          <a href="https://www.swu.edu.cn/" target="_blank" rel="noopener noreferrer">学校官网</a>
+          <a href="https://ugs.swu.edu.cn/" target="_blank" rel="noopener noreferrer">本科生院</a>
+          <a href="https://cis.swu.edu.cn/" target="_blank" rel="noopener noreferrer">计信学院</a>
+          <a href="https://lib.swu.edu.cn/" target="_blank" rel="noopener noreferrer">图书馆</a>
+          <a href="https://news.swu.edu.cn/" target="_blank" rel="noopener noreferrer">新闻网</a>
+          {showBrand && <span class="footer-divider" aria-hidden="true">·</span>}
+          {showBrand && <a href={brandUrl} target="_blank" rel="noopener noreferrer" class="footer-matchall">{brandName}</a>}
+        </nav>
+      </div>
+      <p class="footer-disclaimer">非官方信息聚合索引，公开通知摘要仅作辅助阅读，原文要求及最终截止时间请以学校各官网为准。</p>
+      {(icp || police) && (
+        <p class="registration">
+          {icp && <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{icp}</a>}
+          {police && <a href={policeCode ? `https://beian.mps.gov.cn/#/query/webSearch?code=${policeCode}` : 'https://beian.mps.gov.cn/'} target="_blank" rel="noopener noreferrer">{police}</a>}
+        </p>
+      )}
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,11 @@
+[Unit]
+Description=SWU aTrust Tunnel Keepalive and Local Proxy Self-Healing
+After=docker.service network-online.target
+Wants=docker.service network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/swu-notice/env
+ExecStart=/usr/local/bin/swu-atrust-keepalive.sh
+# Allow both proxy retries and all four default campus probes to finish.
+TimeoutStartSec=150
