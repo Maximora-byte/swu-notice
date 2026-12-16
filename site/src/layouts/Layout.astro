@@ -2,6 +2,8 @@
 import '../styles/global.css';
 
 const siteName = import.meta.env.PUBLIC_SITE_NAME?.trim() || '西南大学通知索引';
+const pageDescription = '浏览西南大学校级通知、40个学院公告与微信公众号动态，提供公开通知 AI 精炼摘要与截止时间追踪。';
+const canonicalUrl = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : '';
 const brandName = import.meta.env.PUBLIC_BRAND_NAME?.trim();
 const brandUrl = import.meta.env.PUBLIC_BRAND_URL?.trim();
 const showBrand = brandName && brandUrl && URL.canParse(brandUrl)
@@ -9,15 +11,38 @@ const showBrand = brandName && brandUrl && URL.canParse(brandUrl)
 const icp = import.meta.env.PUBLIC_ICP_NUMBER?.trim();
 const police = import.meta.env.PUBLIC_POLICE_NUMBER?.trim();
 const policeCode = police?.match(/\d{14}/)?.[0];
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: siteName,
+  description: pageDescription,
+  inLanguage: 'zh-CN',
+  ...(canonicalUrl ? { url: canonicalUrl } : {}),
+};
+const safeStructuredData = JSON.stringify(structuredData)
+  .replace(/</g, '\\u003c')
+  .replace(/>/g, '\\u003e')
+  .replace(/&/g, '\\u0026')
+  .replace(/\u2028/g, '\\u2028')
+  .replace(/\u2029/g, '\\u2029');
 ---
+<!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="浏览西南大学校级通知、40个学院公告与微信公众号动态，提供公开通知 AI 精炼摘要与截止时间追踪。" />
+    <meta name="description" content={pageDescription} />
+    {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={siteName} />
+    <meta property="og:title" content={siteName} />
+    <meta property="og:description" content={pageDescription} />
+    {canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
+    <meta property="og:locale" content="zh_CN" />
     <link rel="icon" type="image/png" href="/magnolia-index.png" />
     <link rel="alternate" type="application/rss+xml" title={siteName} href="/data/rss.xml" />
     <title>{siteName}</title>
+    <script is:inline type="application/ld+json" set:html={safeStructuredData} />
     <script is:inline>
       try {
         const theme = localStorage.getItem('swu-notice-theme');

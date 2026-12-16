@@ -30,6 +30,25 @@ const noticeKinds = [
 ] as const;
 
 const weekdays = ['一', '二', '三', '四', '五', '六', '日'] as const;
+
+const coveredCategories = [
+  '教务培养',
+  '奖助评优',
+  '学术科研',
+  '招生就业',
+  '学生活动',
+  '党建思政',
+  '校园生活',
+  '行政人事',
+  '其他',
+] as const;
+
+const staticFeeds = [
+  { href: '/data/rss.xml', label: 'RSS 2.0 通知订阅源', path: '/data/rss.xml', note: '按发布时间更新公开通知与摘要' },
+  { href: '/data/ddl.ics', label: '截止时间与活动日程（iCalendar）', path: '/data/ddl.ics', note: '可导入系统日历追踪近期 DDL 与活动安排' },
+  { href: '/data/notices.json', label: '公开通知 JSON 数据', path: '/data/notices.json', note: '包含标题、来源、分类、AI 摘要与截止时间字段' },
+  { href: '/data/sources.json', label: '已收录来源清单 JSON', path: '/data/sources.json', note: '列出校级部门、40 个学院官网与公众号同步状态' },
+] as const;
 ---
 <Layout>
   <section class="hero" aria-labelledby="overview">
@@ -289,8 +308,62 @@ const weekdays = ['一', '二', '三', '四', '五', '六', '日'] as const;
         <section class="cal-month-list" id="calendar-month-list" aria-label="本月日程清单"></section>
       </div>
 
-      <noscript><p class="noscript-note">请启用 JavaScript 以加载和筛选通知。</p></noscript>
+      <noscript>
+        <div class="noscript-note">
+          <p>当前浏览器未启用 JavaScript，无法加载交互式通知筛选与在线日历；可直接访问以下西南大学通知静态数据源与订阅链接：</p>
+          <ul class="noscript-links">
+            {staticFeeds.map((feed) => (
+              <li>
+                <a href={feed.href}>{feed.label}（<code>{feed.path}</code>）</a>
+                <span>：{feed.note}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </noscript>
     </section>
+  </section>
+
+  <section class="index-overview" aria-labelledby="index-overview-heading">
+    <div class="index-overview-head">
+      <h2 id="index-overview-heading">索引覆盖范围与静态订阅</h2>
+      <p>
+        西南大学通知索引（非官方聚合服务）持续收录校级职能部门、全校 40 个二级学院/学部官网及校院官方微信公众号发布的公开通知，提供 AI 精炼摘要、截止时间（DDL）与活动日程提取、在线月历视图及本地西大画像筛选。
+      </p>
+    </div>
+    <div class="index-overview-grid">
+      <div class="index-overview-col">
+        <h3>覆盖来源渠道</h3>
+        <ul class="index-overview-list">
+          <li>校级官网：西南大学官网、本科生院、学工在线、校团委、信息化建设办公室、国际合作与交流处、就业网</li>
+          <li>学院官网：覆盖全校 40 个学院与学部（含计算机与信息科学学院 / 软件学院、人工智能学院、数学与统计学院、心理学部、教育学部等）</li>
+          <li>微信公众号：校院官方公众号通知与活动推文</li>
+          <li>校内限定索引：融合门户与校内办公网公告标题索引（正文需通过校园网或 VPN 访问学校原文）</li>
+        </ul>
+      </div>
+      <div class="index-overview-col">
+        <h3>通知分类与内容性质</h3>
+        <p class="index-overview-copy">
+          支持按「通知预告」「结果公示」「往期报道」以及是否有明确截止时间快速筛选，涵盖以下 9 类常见校园事务：
+        </p>
+        <ul class="index-overview-tags" role="list">
+          {coveredCategories.map((category) => (
+            <li>{category}</li>
+          ))}
+        </ul>
+      </div>
+      <div class="index-overview-col">
+        <h3>开放数据与订阅源</h3>
+        <ul class="index-overview-list">
+          {staticFeeds.map((feed) => (
+            <li>
+              <a href={feed.href}>{feed.label}</a>
+              <span class="index-overview-note">（<code>{feed.path}</code>）— {feed.note}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
   </section>
 </Layout>
 <script>
