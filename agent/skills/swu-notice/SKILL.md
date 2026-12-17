@@ -7,7 +7,7 @@ description: 查询西南大学非官方通知索引、按学生画像筛选、�
 若不可用，读取 /data/agent-index.json 或使用本地 Node.js 22.22+：
 
 ```sh
-git clone https://github.com/Maximora-byte/swu-notice.git
+git clone https://github.com/matchallcode/swu-notice.git
 cd swu-notice/agent
 npm ci && npm run build
 node dist/cli.mjs search --query 选课 --role undergrad --grade 1 --profile-college 软件学院 --json

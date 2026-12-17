@@ -45,7 +45,7 @@ docker compose --profile mcp up -d --build swu-notice-mcp
 Node.js >=22.22.0。公开演示实例默认使用 https://swu.matchall.online ，可用 SWU_NOTICE_BASE_URL 覆盖。先读取 /llms.txt，若列出远程地址，将该 /mcp URL 添加到支持 Streamable HTTP 的客户端。也可以本地运行：
 
 ```sh
-git clone https://github.com/Maximora-byte/swu-notice.git
+git clone https://github.com/matchallcode/swu-notice.git
 cd swu-notice/agent
 npm ci && npm run build
 node dist/cli.mjs search --query 选课 --json

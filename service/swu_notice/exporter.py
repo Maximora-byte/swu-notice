@@ -233,7 +233,7 @@ def llms_txt(base_url='', *, mcp_enabled=False):
         lines.append(f'- {base}/data/{name}')
     if mcp_enabled and raw_base:
         lines.append(f'- Remote MCP: {raw_base}/mcp')
-    lines += ['git clone https://github.com/Maximora-byte/swu-notice.git',
+    lines += ['git clone https://github.com/matchallcode/swu-notice.git',
               'cd swu-notice/agent && npm ci && npm run build',
               f'node dist/cli.mjs search --base-url {base} --json',
               f'node dist/cli.mjs mcp --base-url {base}']
