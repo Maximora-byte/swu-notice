@@ -1,9 +1,25 @@
 ---
 import '../styles/global.css';
 
+interface Props {
+  pageTitle?: string;
+  pageDescription?: string;
+  activeNav?: 'notices' | 'competitions';
+}
+
+const {
+  pageTitle: customTitle,
+  pageDescription: customDescription,
+  activeNav = 'notices',
+} = Astro.props;
+
 const siteName = import.meta.env.PUBLIC_SITE_NAME?.trim() || '西南大学通知索引';
-const pageDescription = '浏览西南大学校级通知、40个学院公告与微信公众号动态，提供公开通知 AI 精炼摘要与截止时间追踪。';
+const isCompetitions = activeNav === 'competitions';
+const resolvedTitle = customTitle?.trim() ? `${customTitle.trim()} · ${siteName}` : siteName;
+const defaultDescription = '浏览西南大学校级通知、40个学院公告与微信公众号动态，提供公开通知 AI 精炼摘要与截止时间追踪。';
+const pageDescription = customDescription?.trim() || defaultDescription;
 const canonicalUrl = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : '';
+const rootUrl = Astro.site ? new URL('/', Astro.site).href : '';
 const brandName = import.meta.env.PUBLIC_BRAND_NAME?.trim();
 const brandUrl = import.meta.env.PUBLIC_BRAND_URL?.trim();
 const showBrand = brandName && brandUrl && URL.canParse(brandUrl)
@@ -11,20 +27,43 @@ const showBrand = brandName && brandUrl && URL.canParse(brandUrl)
 const icp = import.meta.env.PUBLIC_ICP_NUMBER?.trim();
 const police = import.meta.env.PUBLIC_POLICE_NUMBER?.trim();
 const policeCode = police?.match(/\d{14}/)?.[0];
-const structuredData = {
-  '@context': 'https://schema.org',
-  '@type': 'WebSite',
-  name: siteName,
-  description: pageDescription,
-  inLanguage: 'zh-CN',
-  ...(canonicalUrl ? { url: canonicalUrl } : {}),
-};
+const structuredData = isCompetitions
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: resolvedTitle,
+      description: pageDescription,
+      inLanguage: 'zh-CN',
+      ...(canonicalUrl ? { url: canonicalUrl } : {}),
+      isPartOf: {
+        '@type': 'WebSite',
+        name: siteName,
+        ...(rootUrl ? { url: rootUrl } : {}),
+      },
+    }
+  : {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: siteName,
+      description: pageDescription,
+      inLanguage: 'zh-CN',
+      ...(canonicalUrl ? { url: canonicalUrl } : {}),
+    };
 const safeStructuredData = JSON.stringify(structuredData)
   .replace(/</g, '\\u003c')
   .replace(/>/g, '\\u003e')
   .replace(/&/g, '\\u0026')
   .replace(/\u2028/g, '\\u2028')
   .replace(/\u2029/g, '\\u2029');
+
+const skipHref = isCompetitions ? '#competitions-board' : '#notices';
+const skipLabel = isCompetitions ? '跳到竞赛目录' : '跳到通知列表';
+const calendarTitle = isCompetitions ? '切换到竞赛月历' : '切换到在线日历';
+const icsHref = isCompetitions ? '/data/competitions.ics' : '/data/ddl.ics';
+const icsTitle = isCompetitions ? '订阅竞赛 .ics 日历' : '订阅 .ics 日历文件';
+const footerDisclaimer = isCompetitions
+  ? '非官方学科竞赛索引，竞赛级别、保研/综测认定与最终时间请以学校、学院及赛事官网为准。'
+  : '非官方信息聚合索引，公开通知摘要仅作辅助阅读，原文要求及最终截止时间请以学校各官网为准。';
 ---
 <!doctype html>
 <html lang="zh-CN">
@@ -35,13 +74,13 @@ const safeStructuredData = JSON.stringify(structuredData)
     {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={siteName} />
-    <meta property="og:title" content={siteName} />
+    <meta property="og:title" content={resolvedTitle} />
     <meta property="og:description" content={pageDescription} />
     {canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
     <meta property="og:locale" content="zh_CN" />
     <link rel="icon" type="image/png" href="/magnolia-index.png" />
     <link rel="alternate" type="application/rss+xml" title={siteName} href="/data/rss.xml" />
-    <title>{siteName}</title>
+    <title>{resolvedTitle}</title>
     <script is:inline type="application/ld+json" set:html={safeStructuredData} />
     <script is:inline>
       try {
@@ -51,16 +90,30 @@ const safeStructuredData = JSON.stringify(structuredData)
     </script>
   </head>
   <body>
-    <a class="skip-link" href="#notices">跳到通知列表</a>
+    <a class="skip-link" href={skipHref}>{skipLabel}</a>
     <header class="masthead">
       <div class="page-width masthead-inner">
-        <a href="/" class="wordmark">
-          <span class="index-mark" aria-hidden="true"></span>
-          <span class="wordmark-text">{siteName}</span>
-        </a>
+        <div class="masthead-brand">
+          <a href="/" class="wordmark">
+            <span class="index-mark" aria-hidden="true"></span>
+            <span class="wordmark-text">{siteName}</span>
+          </a>
+          <nav class="primary-nav" aria-label="主导航">
+            <a
+              class="primary-nav-link"
+              href="/"
+              aria-current={activeNav === 'notices' ? 'page' : undefined}
+            >校内通知</a>
+            <a
+              class="primary-nav-link"
+              href="/competitions/"
+              aria-current={activeNav === 'competitions' ? 'page' : undefined}
+            >学科竞赛</a>
+          </nav>
+        </div>
         <div class="masthead-actions">
           <nav class="header-subs" aria-label="视图与订阅">
-            <button type="button" class="header-link header-cal-btn" id="header-calendar-btn" title="切换到在线日历" aria-pressed="false">
+            <button type="button" class="header-link header-cal-btn" id="header-calendar-btn" title={calendarTitle} aria-pressed="false">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="3" y="4" width="18" height="18" rx="2" />
                 <path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" />
@@ -75,7 +128,7 @@ const safeStructuredData = JSON.stringify(structuredData)
               </svg>
               <span>RSS 订阅</span>
             </a>
-            <a class="header-link" href="/data/ddl.ics" title="订阅 .ics 日历文件">
+            <a class="header-link" href={icsHref} title={icsTitle}>
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="3" y="4" width="18" height="18" rx="2" />
                 <path d="M16 2v4M8 2v4M3 10h18M12 14v4M9.5 16.5L12 19l2.5-2.5" />
@@ -115,7 +168,7 @@ const safeStructuredData = JSON.stringify(structuredData)
           {showBrand && <a href={brandUrl} target="_blank" rel="noopener noreferrer" class="footer-matchall">{brandName}</a>}
         </nav>
       </div>
-      <p class="footer-disclaimer">非官方信息聚合索引，公开通知摘要仅作辅助阅读，原文要求及最终截止时间请以学校各官网为准。</p>
+      <p class="footer-disclaimer">{footerDisclaimer}</p>
       {(icp || police) && (
         <p class="registration">
           {icp && <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{icp}</a>}

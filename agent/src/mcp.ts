@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import type { SnapshotSource } from './types.ts';
-import { query, schemas, listSources } from './query.ts';
+import { competitionsSchema, listCompetitions, listSources, query, schemas } from './query.ts';
 
 const tools = [
   ['search_notices', 'search', '按关键词、学院、身份和时间筛选通知'],
@@ -11,6 +11,13 @@ const tools = [
   ['list_sources', 'sources', '列出公开来源、学院和最后成功时间'],
 ] as const;
 
+const readOnlyAnnotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+} as const;
+
 export function createNoticeMcpServer(source: SnapshotSource) {
   const server = new McpServer({ name: 'swu-notice', version: '1.0.0' });
   for (const [name, command, description] of tools) {
@@ -19,12 +26,7 @@ export function createNoticeMcpServer(source: SnapshotSource) {
       {
         description,
         inputSchema: schemas[command],
-        annotations: {
-          readOnlyHint: true,
-          destructiveHint: false,
-          idempotentHint: true,
-          openWorldHint: false,
-        },
+        annotations: readOnlyAnnotations,
       },
       async (args: unknown) => {
         try {
@@ -39,6 +41,26 @@ export function createNoticeMcpServer(source: SnapshotSource) {
       },
     );
   }
+  server.registerTool(
+    'list_competitions',
+    {
+      description: '查询学科竞赛目录、报名截止倒计时、西大校内关联通知与校内特色竞赛',
+      inputSchema: competitionsSchema,
+      annotations: readOnlyAnnotations,
+    },
+    async (args: unknown) => {
+      try {
+        if (!source.loadCompetitions) throw Error('Public data unavailable');
+        const result = listCompetitions(await source.loadCompetitions(), competitionsSchema.parse(args));
+        return {
+          structuredContent: result,
+          content: [{ type: 'text' as const, text: JSON.stringify(result) }],
+        };
+      } catch {
+        return { isError: true, content: [{ type: 'text' as const, text: 'Public data unavailable' }] };
+      }
+    },
+  );
   for (const name of ['metadata', 'sources']) {
     server.registerResource(name, 'swu-notice://' + name, { mimeType: 'application/json' }, async (uri) => {
       const data = await source.load().catch(() => {
@@ -49,6 +71,19 @@ export function createNoticeMcpServer(source: SnapshotSource) {
       return { contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(value) }] };
     });
   }
+  server.registerResource('competitions', 'swu-notice://competitions', { mimeType: 'application/json' }, async (uri) => {
+    if (!source.loadCompetitions) throw Error('Public data unavailable');
+    const data = await source.loadCompetitions().catch(() => {
+      throw Error('Public data unavailable');
+    });
+    const value = {
+      stats: data.stats,
+      tracks: data.tracks,
+      tags: data.tags,
+      ...listCompetitions(data, { limit: 100 }),
+    };
+    return { contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(value) }] };
+  });
   return server;
 }
 

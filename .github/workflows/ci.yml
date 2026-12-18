@@ -21,6 +21,6 @@ jobs:
         run: |
           for file in tests/test_*.py; do python -m unittest -v "$file"; done
       - working-directory: site
-        run: npm ci && npm run check && npm run build && node --test tests/profile.test.mjs
+        run: npm ci && npm run check && npm run build && node --test tests/profile.test.mjs tests/competitions.test.mjs
       - working-directory: agent
         run: npm ci && npm run check && npm run build && npm test

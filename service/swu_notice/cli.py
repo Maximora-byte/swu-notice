@@ -15,6 +15,9 @@ from time import monotonic
 from bs4 import BeautifulSoup
 
 from .analyzer import CATEGORIES, PROCUREMENT, Analyzer, analysis, analyze_rules, classify_category, classify_notice_kind
+from .audience import extract_audience_profile, normalize_audience_profile
+from .competition_fetcher import CompetitionFetcher
+from .competitions import load_catalog
 from .config import Settings, now
 from .dingtalk_dws import DINGTALK_SOURCE, DingtalkDWS, DwsError
 from .exporter import export
@@ -53,11 +56,13 @@ def backfill_summaries(settings, storage, profile, *, limit=100, days=30, analyz
         if analyzer.client is None:
             return 0
         rows = storage.pending_ai_summaries(limit=limit, days=days)
+        source_configs = _source_map(settings)
         updated = 0
         for row in rows:
             if monotonic() < analyzer.retry_after:
                 break
             source = {
+                **source_configs.get(row['source_id'], {}),
                 'id': row['source_id'],
                 'name': row['source_name'],
                 'type': row['source_type'],
@@ -182,6 +187,8 @@ def prune_dead_links(settings, storage, fetcher=None):
 
 def reclassify_public_notices(settings, storage, profile=None):
     """Reclassify non-AI public notices using local rule taxonomy and re-export public outputs."""
+    source_configs = _source_map(settings)
+
     def rule_classifier(record, source):
         if source.get('type') not in PRIVATE_IM_TYPES and PROCUREMENT.search(record['title']):
             return analysis(
@@ -194,7 +201,7 @@ def reclassify_public_notices(settings, storage, profile=None):
             )
         return analyze_rules(record, source, profile)
 
-    updated, categories, kinds = storage.reclassify_public_rows(rule_classifier)
+    updated, categories, kinds = storage.reclassify_public_rows(rule_classifier, source_configs=source_configs)
     # Migrate any pre-existing AI rows whose category predates the 9-category enum without overwriting AI summaries.
     with storage.connect(write=True) as db:
         placeholders = ', '.join('?' for _ in CATEGORIES)
@@ -205,8 +212,11 @@ def reclassify_public_notices(settings, storage, profile=None):
               AND coalesce(category, '') NOT IN ({placeholders})
         """, CATEGORIES).fetchall()
         for row in legacy_ai:
-            source = {'id': row['source_id'], 'name': row['source_name'],
-                      'type': row['source_type'], 'college': row['college']}
+            source = {
+                **source_configs.get(row['source_id'], {}),
+                'id': row['source_id'], 'name': row['source_name'],
+                'type': row['source_type'], 'college': row['college'],
+            }
             new_cat = classify_category(row['title'], row['body_text'] or '', source)
             new_kind = classify_notice_kind(
                 row['title'], row['body_text'] or '', source, row['deadline'],
@@ -222,8 +232,79 @@ def reclassify_public_notices(settings, storage, profile=None):
             categories[new_cat] = categories.get(new_cat, 0) + 1
             kinds[new_kind] = kinds.get(new_kind, 0) + 1
             updated += 1
+
+    # Idempotently refresh audience_profile for public rows from sources declaring school_scope_title_pattern,
+    # never overwriting AI summary/summary_source or triggering historical emails.
+    scoped_sources = {
+        sid: cfg for sid, cfg in source_configs.items()
+        if (cfg.get('school_scope_title_pattern') or '').strip()
+    }
+    audience_refreshed = 0
+    if scoped_sources:
+        scoped_placeholders = ', '.join('?' for _ in scoped_sources)
+        with storage.connect(write=True) as db:
+            scoped_rows = db.execute(f"""
+                SELECT id, source_id, source_name, source_type, college, title, body_text, audience_profile
+                FROM notices
+                WHERE visibility = 'public' AND is_notice = 1 AND detail_pending = 0
+                  AND source_id IN ({scoped_placeholders})
+            """, tuple(scoped_sources)).fetchall()
+            for row in scoped_rows:
+                source = {
+                    **scoped_sources[row['source_id']],
+                    'id': row['source_id'],
+                    'name': row['source_name'],
+                    'type': row['source_type'],
+                    'college': row['college'],
+                    'visibility': 'public',
+                }
+                try:
+                    existing_profile = normalize_audience_profile(json.loads(row['audience_profile'] or 'null'))
+                except (ValueError, TypeError):
+                    existing_profile = None
+                refreshed = extract_audience_profile(row['title'], row['body_text'] or '', source, existing_profile)
+                new_json = json.dumps(refreshed, separators=(',', ':')) if refreshed is not None else None
+                if new_json != row['audience_profile']:
+                    db.execute(
+                        "UPDATE notices SET audience_profile = ? "
+                        "WHERE id = ? AND visibility = 'public' AND detail_pending = 0",
+                        (new_json, row['id']),
+                    )
+                    audience_refreshed += 1
+
     export(storage, active_sources(settings), settings.public_dir)
-    return {'updated': updated, 'categories': categories, 'kinds': kinds}
+    return {
+        'updated': updated,
+        'categories': categories,
+        'kinds': kinds,
+        'audience_refreshed': audience_refreshed,
+    }
+
+
+def sync_competitions(
+    settings,
+    storage=None,
+    mailer=None,
+    *,
+    export_feed=None,
+    seed_feed=None,
+    no_mail=False,
+    fetcher=None,
+    catalog=None,
+):
+    """Sync external competition schedules (feed or direct mode), re-export, and send alerts."""
+    active_catalog = catalog if catalog is not None else load_catalog(config_dir=settings.config_dir)
+    comp_fetcher = fetcher if fetcher is not None else CompetitionFetcher.from_settings(settings)
+    if export_feed is not None:
+        return comp_fetcher.export_feed(active_catalog, export_feed, seed_feed=seed_feed)
+    if storage is None:
+        raise ValueError('storage is required when export_feed is not set')
+    result = comp_fetcher.sync(storage, active_catalog)
+    export(storage, active_sources(settings), settings.public_dir, catalog=active_catalog)
+    alerts_sent = 0
+    if not no_mail and mailer is not None:
+        alerts_sent = mailer.send_competition_alerts(catalog=active_catalog)
+    return {**result, 'alerts_sent': alerts_sent}
 
 
 def collect(settings, storage, fetcher, mailer, profile, no_mail, keepalive=None):
@@ -347,7 +428,7 @@ def digest_due(settings, mailer):
                 mailer.send_digest(slot=slot)
 
 
-def daemon(settings, keepalive, mailer, collect_once, private_tasks=()):
+def daemon(settings, keepalive, mailer, collect_once, private_tasks=(), competition_task=None):
     stop = Event()
 
     def handle_stop(_signum, _frame):
@@ -359,6 +440,8 @@ def daemon(settings, keepalive, mailer, collect_once, private_tasks=()):
     # Each keepalive target enforces its own configured interval.
     tasks = [('保活', 5, keepalive.run), ('日报', 10, lambda: digest_due(settings, mailer)),
              *((name, settings.fetch_minutes * 60, task) for name, task in private_tasks)]
+    if competition_task is not None and getattr(settings, 'competition_fetch_hours', 0) > 0:
+        tasks.append(('竞赛采集', settings.competition_fetch_hours * 3600, competition_task))
     for name, every, task in tasks:
         Thread(target=periodic, args=(stop, name, every, task), daemon=True).start()
     periodic(stop, '采集', settings.fetch_minutes * 60, collect_once)
@@ -421,6 +504,10 @@ def parse_args(argv):
     backfill.add_argument('--limit', type=int, default=100)
     backfill.add_argument('--days', type=int, default=30)
     commands.add_parser('run-once').add_argument('--no-mail', action='store_true')
+    sync_comp = commands.add_parser('sync-competitions')
+    sync_comp.add_argument('--export-feed', dest='export_feed', type=Path, default=None)
+    sync_comp.add_argument('--seed-feed', dest='seed_feed', type=Path, default=None)
+    sync_comp.add_argument('--no-mail', action='store_true')
     importer = commands.add_parser('import-cookie')
     importer.add_argument('--name', required=True)
     importer.add_argument('--domain')
@@ -457,6 +544,10 @@ def main(argv=None):
         except (DwsError, FeishuError) as error:
             logging.error('无法列出%s群：%s', name, error)
             return 1
+        return 0
+    if args.command == 'sync-competitions' and args.export_feed is not None:
+        result = sync_competitions(settings, export_feed=args.export_feed, seed_feed=args.seed_feed, no_mail=True)
+        print(json.dumps(result, ensure_ascii=False))
         return 0
     storage = Storage(settings.data_dir)
     sessions = SessionStore(settings.data_dir)
@@ -521,6 +612,13 @@ def main(argv=None):
     if args.command == 'reclassify':
         print(json.dumps(reclassify_public_notices(settings, storage, profile), ensure_ascii=False))
         return 0
+    if args.command == 'sync-competitions':
+        result = sync_competitions(
+            settings, storage, mailer,
+            export_feed=args.export_feed, seed_feed=args.seed_feed, no_mail=args.no_mail,
+        )
+        print(json.dumps(result, ensure_ascii=False))
+        return 0
 
     fetcher = Fetcher(getattr(settings, 'proxy_url', None) or os.getenv('ATRUST_PROXY_URL') or None, sessions)
     if args.command == 'repair-titles':
@@ -549,6 +647,11 @@ def main(argv=None):
         private_tasks.append(('钉钉采集', lambda: poll_dingtalk(settings, storage, mailer, profile)))
     if settings.feishu_enabled:
         private_tasks.append(('飞书采集', lambda: poll_feishu(settings, storage, mailer, profile)))
+    competition_task = (
+        (lambda: sync_competitions(settings, storage, mailer))
+        if settings.competition_fetch_hours > 0
+        else None
+    )
     daemon(settings, keepalive, mailer, lambda: collect(settings, storage, fetcher, mailer, profile, False, keepalive),
-           private_tasks)
+           private_tasks, competition_task=competition_task)
     return 0

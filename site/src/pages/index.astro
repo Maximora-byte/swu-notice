@@ -50,7 +50,7 @@ const staticFeeds = [
   { href: '/data/sources.json', label: '已收录来源清单 JSON', path: '/data/sources.json', note: '列出校级部门、40 个学院官网与公众号同步状态' },
 ] as const;
 ---
-<Layout>
+<Layout activeNav="notices">
   <section class="hero" aria-labelledby="overview">
     <div class="hero-copy">
       <h1 id="overview">西南大学通知聚合</h1>
@@ -279,11 +279,23 @@ const staticFeeds = [
               <button type="button" data-schedule="deadline" aria-pressed="false">仅截止</button>
               <button type="button" data-schedule="event" aria-pressed="false">仅活动</button>
             </div>
+            <button
+              type="button"
+              id="cal-comp-overlay-btn"
+              class="toggle-pill cal-overlay-toggle"
+              aria-pressed="false"
+              title="按需加载并叠加显示学科竞赛报名截止与比赛时间"
+            >
+              <span class="comp-overlay-dot" aria-hidden="true"></span>
+              <span id="cal-comp-overlay-label">叠加竞赛 DDL</span>
+              <span class="pill-count" id="cal-comp-overlay-count" hidden>0</span>
+            </button>
             <div class="cal-legend" aria-label="状态图例">
               <span class="cal-legend-item"><i class="cal-dot is-activity" aria-hidden="true"></i>活动 / 面试</span>
               <span class="cal-legend-item"><i class="cal-dot is-urgent" aria-hidden="true"></i>3天内</span>
               <span class="cal-legend-item"><i class="cal-dot is-upcoming" aria-hidden="true"></i>待截止</span>
               <span class="cal-legend-item"><i class="cal-dot is-expired" aria-hidden="true"></i>已截止</span>
+              <span class="cal-legend-item" id="cal-legend-comp" hidden><i class="cal-dot is-competition" aria-hidden="true"></i>学科竞赛</span>
             </div>
             <a class="cal-ics-link" href="/data/ddl.ics" title="导出或订阅 .ics 日历文件">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

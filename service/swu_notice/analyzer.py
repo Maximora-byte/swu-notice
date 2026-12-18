@@ -14,7 +14,7 @@ from openai import (
     APIConnectionError, APIStatusError, APITimeoutError, OpenAI, OpenAIError,
 )
 
-from .audience import CAMPUSES, ROLES, SCOPES, extract_audience_profile
+from .audience import CAMPUSES, ROLES, SCOPES, extract_audience_profile, matches_school_scope_title
 from .config import now
 from .dependency_status import record_ai
 from .fetcher import STATIC_NAV_TITLES, is_noise_title
@@ -926,7 +926,8 @@ def enforce_relevance_guardrails(score, title, body, source, notice_kind, profil
     college = source.get("college") or ""
     is_home = source.get("id", "").startswith("cis-") or "计算机与信息科学学院" in college
     text = f"{title}\n{body}"
-    open_audience = bool(OPEN_AUDIENCE.search(text))
+    source_school_wide = matches_school_scope_title(title, text, source)
+    open_audience = bool(OPEN_AUDIENCE.search(text)) or source_school_wide
     student_participation = STUDENT_PARTICIPATION.search(text)
     restricted_audience = any(
         NON_STUDENT_AUDIENCE.search(clause)
@@ -996,7 +997,12 @@ def analyze_rules(record, source, profile=None):
     notice_kind = classify_notice_kind(title, body, source, deadline, published_at=published_at)
     if notice_kind == "report":
         deadline = None
-    open_audience = bool(OPEN_AUDIENCE.search(text) or (ANY_MAJOR.search(text) and not COLLEGE_MEMBERS_ONLY.search(text)))
+    source_school_wide = matches_school_scope_title(title, text, source)
+    open_audience = bool(
+        OPEN_AUDIENCE.search(text)
+        or source_school_wide
+        or (ANY_MAJOR.search(text) and not COLLEGE_MEMBERS_ONLY.search(text))
+    )
     college = source.get("college") or ""
     is_home = source["id"].startswith("cis-") or "计算机与信息科学学院" in college
     if source['type'] in PRIVATE_IM_TYPES:
@@ -1013,7 +1019,7 @@ def analyze_rules(record, source, profile=None):
     elif category == '校园生活' or (source['type'] == 'school' and category in {'教务培养', '奖助评优'}):
         score = 82
     else:
-        score = 55 if category != "其他" or is_home else 35
+        score = 55 if category != "其他" or is_home or source_school_wide else 35
     score = enforce_relevance_guardrails(score, title, body, source, notice_kind, profile)
     summary = clean_excerpt(body, max_len=72)
     public_details = _can_analyze_public_details(record, source)

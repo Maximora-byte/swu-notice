@@ -58,6 +58,11 @@ class FetcherTests(unittest.TestCase):
         self.assertEqual(40, len({source["college"] for source in enabled if source["type"] == "college"}))
         self.assertEqual(39, sum(bool(source.get("discover_sections")) for source in enabled))
         self.assertEqual(6, sum(source.get("enabled") is False for source in SOURCES.values()))
+        ylpsy = SOURCES["college-ylpsy"]
+        self.assertEqual("袁隆平书院（创新创业学院）", ylpsy["name"])
+        self.assertEqual("袁隆平书院", ylpsy["college"])
+        self.assertEqual("college", ylpsy["type"])
+        self.assertIn("创新创业", ylpsy.get("school_scope_title_pattern", ""))
 
     def test_real_listing_structures_and_dates(self):
         for source_id, (html, title, published_at) in FIXTURES.items():
@@ -191,9 +196,9 @@ class FetcherTests(unittest.TestCase):
         self.assertTrue(notice["campus_only"])
         self.assertTrue(notice["detail_pending"])
 
-    def test_homepage_discovers_two_sections_and_deduplicates(self):
+    def test_homepage_discovers_three_sections_including_competitions_and_deduplicates(self):
         source = SOURCES["college-ai"]
-        home = """<ul><li><a href="notice.htm">通知公告</a></li><li><a href="undergrad.htm">本科教学</a></li><li><a href="events.htm">学术动态</a></li></ul>
+        home = """<ul><li><a href="notice.htm">通知公告</a></li><li><a href="contest.htm">学科竞赛</a></li><li><a href="innovation.htm">双创动态</a></li><li><a href="events.htm">学术动态</a></li></ul>
         <li><a href="info/111/222.htm">同一公告</a><time>2026/12/07</time></li>"""
         visited = []
 
@@ -203,13 +208,19 @@ class FetcherTests(unittest.TestCase):
                 return httpx.Response(200, text=home)
             if request.url.path == "/notice.htm":
                 return httpx.Response(200, text='<li><a href="info/111/222.htm">同一公告</a></li>')
-            if request.url.path == "/undergrad.htm":
+            if request.url.path == "/contest.htm":
                 return httpx.Response(200, text='<li><a href="info/111/333.htm">另一公告</a></li>')
+            if request.url.path == "/innovation.htm":
+                return httpx.Response(200, text='<li><a href="info/111/444.htm">双创竞赛公告</a></li>')
             return httpx.Response(200, text='<article>公告正文</article>')
 
         [result] = MockFetcher(handler).fetch_all([source])
-        self.assertEqual(2, len(result.records))
-        self.assertEqual(["/", "/notice.htm", "/undergrad.htm", "/info/111/222.htm", "/info/111/333.htm"], visited)
+        self.assertEqual(3, len(result.records))
+        self.assertEqual(
+            ["/", "/notice.htm", "/contest.htm", "/innovation.htm",
+             "/info/111/222.htm", "/info/111/333.htm", "/info/111/444.htm"],
+            visited,
+        )
 
     def test_rss_body_url_and_known_campus_upgrade(self):
         feed_url = "http://we-mp-rss:8001/feed/test.rss"

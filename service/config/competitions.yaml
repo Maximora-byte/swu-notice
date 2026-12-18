@@ -1,0 +1,1871 @@
+# Curated master catalog of authoritative national and SWU campus competitions.
+# Recognition tags are informational references only; confirm official rules with SWU and each organizer.
+competitions:
+  # ==================== 1. 创新创业 (innovation) ====================
+  - id: cniic
+    name: 中国国际大学生创新大赛（原“互联网+”）
+    short_name: 国创赛 / 互联网+
+    aliases:
+      - 中国国际大学生创新大赛
+      - 互联网+
+      - 互联网+大赛
+      - 互联网+大学生创新创业大赛
+    track: innovation
+    organizer: 教育部等部委
+    official_url: https://cy.ncss.cn/
+    notice_urls:
+      - https://cy.ncss.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, cis-ref, beginner]
+    audiences: [undergrad, master, phd]
+    colleges: []
+    team_size: 3–15人组队
+    typical_months: [4, 5, 6, 7, 10]
+    summary: 教育部牵头举办的最高级别大学生双创综合赛事，覆盖高教主赛道、红旅、产业与国际项目，西大通常春季启动校赛。
+    match_patterns:
+      include:
+        - "中国国际大学生创新大赛"
+        - "“?互联网\\+”?大学生创新创业大赛"
+        - "互联网\\+(?:大学生)?创新创业大赛"
+      exclude: []
+
+  - id: challenge-cup-academic
+    name: “挑战杯”全国大学生课外学术科技作品竞赛
+    short_name: 挑战杯（大挑）
+    aliases:
+      - 大挑
+      - 挑战杯课外学术科技作品竞赛
+      - 挑战杯全国大学生课外学术科技作品竞赛
+    track: innovation
+    organizer: 共青团中央、中国科协、教育部等
+    official_url: https://www.tiaozhanbei.net/
+    notice_urls:
+      - https://www.tiaozhanbei.net/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, cis-ref]
+    audiences: [undergrad, master]
+    colleges: []
+    team_size: 个人或不超过8人组队
+    typical_months: [3, 4, 5, 10, 11]
+    summary: 奇数年举办的高校学术科技“奥林匹克”（大挑），含自然科学论文、哲社调研报告与科技发明制作三大类。
+    match_patterns:
+      include:
+        - "挑战杯[^\\n]{0,16}课外学术科技作品竞赛"
+        - "“?挑战杯”?全国大学生课外学术"
+        - "“?挑战杯”?[^\\n]{0,8}大挑"
+        - "“?挑战杯”?(?:全国|重庆市|西南大学)?(?:大学生)?(?:竞赛|大赛|校赛|省赛|市赛|国赛|选拔)"
+      exclude:
+        - "创业计划"
+        - "小挑"
+        - "含弘杯"
+
+  - id: challenge-cup-business
+    name: “挑战杯”中国大学生创业计划竞赛
+    short_name: 挑战杯（小挑）
+    aliases:
+      - 小挑
+      - 挑战杯创业计划竞赛
+      - 挑战杯中国大学生创业计划大赛
+    track: innovation
+    organizer: 共青团中央、教育部、中国科协等
+    official_url: https://www.tiaozhanbei.net/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad, master]
+    colleges: []
+    team_size: 1–10人组队
+    typical_months: [3, 4, 5, 10, 11]
+    summary: 偶数年举办的全国大学生创业计划竞赛（小挑），聚焦科技创新、乡村振兴、社会治理与生态环保等商业实践项目。
+    match_patterns:
+      include:
+        - "挑战杯[^\\n]{0,16}创业计划"
+        - "中国大学生创业计划(?:竞赛|大赛)"
+        - "“?挑战杯”?[^\\n]{0,8}小挑"
+      exclude:
+        - "课外学术科技作品"
+
+  - id: dachuang
+    name: 国家级大学生创新创业训练计划（大创）
+    short_name: 大学生创新创业训练计划 / 大创
+    aliases:
+      - 大创
+      - 国家级大创
+      - 大学生创新创业训练计划
+      - 大学生创新训练计划
+    track: innovation
+    organizer: 教育部高等教育司 / 西南大学创新创业学院
+    official_url: https://gjcxcy.bjtu.edu.cn/
+    notice_urls:
+      - https://gjcxcy.bjtu.edu.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cis-ref, swu-campus, beginner]
+    audiences: [undergrad]
+    colleges: []
+    team_size: 1–5人组队
+    typical_months: [3, 4, 5, 11, 12]
+    summary: 面向本科生的国家级/市级/校级创新训练与创业实践立项计划，是低年级积累科研项目与成果转化的重要起点。
+    match_patterns:
+      include:
+        - "大学生创新创业训练计划"
+        - "大学生创新训练计划"
+        - "(?:国家级|市级|校级)?大创(?:项目)?(?:立项|申报|中期|结题|评审)"
+      exclude: []
+
+  - id: swu-hanhong-cup
+    name: 西南大学“含弘杯”学生课外学术科技作品竞赛
+    short_name: 西大含弘杯
+    aliases:
+      - 含弘杯
+      - 西南大学含弘杯
+    track: innovation
+    organizer: 共青团西南大学委员会
+    official_url: https://gqt.swu.edu.cn/tzgg.htm
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [swu-campus, beginner]
+    audiences: [undergrad, master]
+    colleges: []
+    team_size: 个人或团队申报
+    typical_months: [3, 4, 11, 12]
+    summary: 西南大学校级旗舰学术科技竞赛，常作为“挑战杯”市赛与国赛的重要校内选拔和孵化通道。
+    match_patterns:
+      include:
+        - "含弘杯"
+      exclude: []
+
+  - id: 3chuang
+    name: 全国大学生电子商务“创新、创意及创业”挑战赛（三创赛）
+    short_name: 三创赛
+    aliases:
+      - 三创赛
+      - 电子商务三创赛
+      - 全国大学生电子商务挑战赛
+    track: innovation
+    organizer: 教育部高校电子商务类专业教学指导委员会
+    official_url: https://www.3chuang.net/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [cahe-84, beginner]
+    audiences: [undergrad, master]
+    colleges: []
+    team_size: 3–5人组队
+    typical_months: [11, 12, 3, 4, 5]
+    summary: 跨学科门槛友好的国家级电商双创赛事，涵盖常规赛与乡村振兴、跨境电商、产学用等实战赛道。
+    match_patterns:
+      include:
+        - "三创赛"
+        - "电子商务[“\"]?创新[、，,]?创意及创业[”\"]?挑战赛"
+      exclude: []
+
+  - id: china-us-maker
+    name: 中美青年创客大赛
+    short_name: 中美青年创客大赛
+    aliases:
+      - 中美创客
+      - 中美青年创客
+    track: innovation
+    organizer: 教育部国际合作与交流司 / 教育部留学服务中心
+    official_url: https://chinaus-maker.cscse.edu.cn/
+    notice_urls:
+      - https://chinaus-maker.cscse.edu.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad, master, phd]
+    colleges: []
+    team_size: 1–5人组队
+    typical_months: [4, 5, 6, 7, 8]
+    summary: 以“共创未来”为主题的国际青年创客创新竞赛，注重结合开源软硬件与前沿技术解决真实社会议题。
+    match_patterns:
+      include:
+        - "中美青年创客大赛"
+      exclude: []
+
+  - id: xuechuang-cup
+    name: “学创杯”全国大学生创业综合模拟大赛
+    short_name: 学创杯
+    aliases:
+      - 学创杯
+      - 创业综合模拟大赛
+    track: innovation
+    organizer: 高等学校国家级实验教学示范中心联席会经管学科组
+    official_url: https://www.xcbds.com/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [cahe-84, beginner]
+    audiences: [undergrad]
+    colleges:
+      - 经济管理学院
+      - 商贸学院
+    team_size: 1–3人组队
+    typical_months: [3, 4, 5, 10]
+    summary: 基于商业模拟仿真的创新创业实践赛事，设创业综合模拟、数字营销与财务决策模拟赛道。
+    match_patterns:
+      include:
+        - "学创杯"
+        - "全国大学生创业综合模拟大赛"
+      exclude: []
+
+  # ==================== 2. 算法与程序设计 (algorithm) ====================
+  - id: icpc
+    name: ICPC 国际大学生程序设计竞赛
+    short_name: ACM-ICPC
+    aliases:
+      - ACM-ICPC
+      - ACM/ICPC
+      - ICPC
+      - 国际大学生程序设计竞赛
+    track: algorithm
+    organizer: ICPC Foundation
+    official_url: https://icpc.global/
+    notice_urls:
+      - https://icpc.global/
+    feed_adapter: clist
+    feed_config:
+      clist_event_regex: "ICPC"
+    tags: [cahe-84, ceracu-28, cis-ref]
+    audiences: [undergrad, master]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 人工智能学院
+      - 数学与统计学院
+    team_size: 3人1机
+    typical_months: [9, 10, 11, 12]
+    summary: 全球历史最悠久、含金量最高的大学生算法程序设计竞赛，中国大陆区域赛集中在每年秋季学期。
+    match_patterns:
+      include:
+        - "(?<![A-Za-z])ACM\\s*[-/]?\\s*ICPC(?![A-Za-z])"
+        - "(?<![A-Za-z])ICPC(?![A-Za-z])"
+        - "国际大学生程序设计竞赛"
+      exclude: []
+
+  - id: ccpc
+    name: 中国大学生程序设计竞赛（CCPC）
+    short_name: CCPC
+    aliases:
+      - CCPC
+      - 中国大学生程序设计竞赛
+    track: algorithm
+    organizer: 中国大学生程序设计竞赛组委会
+    official_url: https://ccpc.io/
+    notice_urls:
+      - https://ccpc.io/
+    feed_adapter: clist
+    feed_config:
+      clist_event_regex: "CCPC"
+    tags: [ceracu-28, cis-ref]
+    audiences: [undergrad, master]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 人工智能学院
+      - 数学与统计学院
+    team_size: 3人1机
+    typical_months: [9, 10, 11, 5]
+    summary: 国内自主举办的高水平高校算法竞赛，分网络预选赛、分站赛、女生专场与全国总决赛。
+    match_patterns:
+      include:
+        - "(?<![A-Za-z])CCPC(?![A-Za-z])"
+        - "中国大学生程序设计竞赛"
+      exclude: []
+
+  - id: c4-gplt
+    name: 中国高校计算机大赛-团体程序设计天梯赛（GPLT）
+    short_name: 天梯赛 GPLT
+    aliases:
+      - 天梯赛
+      - 团体程序设计天梯赛
+      - GPLT
+    track: algorithm
+    organizer: 全国高等学校计算机教育研究会
+    official_url: https://gplt.patest.cn/
+    notice_urls:
+      - https://gplt.patest.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, ceracu-28, cis-ref, beginner]
+    audiences: [undergrad]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 人工智能学院
+    team_size: 10人团队独立作答
+    typical_months: [3, 4]
+    summary: 兼顾基础题与进阶算法题的团体编程赛事，梯度分明，非常适合大一大二学生起步参赛。
+    match_patterns:
+      include:
+        - "团体程序设计天梯赛"
+        - "天梯赛"
+        - "(?<![A-Za-z])GPLT(?![A-Za-z])"
+      exclude: []
+
+  - id: lanqiao
+    name: 蓝桥杯全国软件和信息技术专业人才大赛
+    short_name: 蓝桥杯
+    aliases:
+      - 蓝桥杯
+      - 蓝桥杯大赛
+    track: algorithm
+    organizer: 工业和信息化部人才交流中心
+    official_url: https://dasai.lanqiao.cn/
+    notice_urls:
+      - https://dasai.lanqiao.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, ceracu-28, beginner]
+    audiences: [undergrad, master]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 人工智能学院
+      - 电子信息工程学院
+    team_size: 个人赛
+    typical_months: [10, 11, 12, 4, 5, 6]
+    summary: 覆盖 C/C++、Java、Python、Web、单片机与嵌入式等方向的个人赛，报名一般在秋冬季，省赛在次年春季。
+    match_patterns:
+      include:
+        - "蓝桥杯"
+      exclude: []
+
+  - id: ccf-ccsp
+    name: CCF 大学生计算机系统与程序设计竞赛（CSP/CCSP）
+    short_name: CCF CCSP / CSP
+    aliases:
+      - CCSP
+      - CCF CSP
+      - 计算机系统与程序设计竞赛
+    track: algorithm
+    organizer: 中国计算机学会（CCF）
+    official_url: https://ccsp.ccf.org.cn/
+    notice_urls:
+      - https://ccsp.ccf.org.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [ceracu-28]
+    audiences: [undergrad, master]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 人工智能学院
+    team_size: 个人赛
+    typical_months: [9, 10]
+    summary: 由 CCF 主办的高强度个人系统编程与算法竞赛，要求基于 CCF CSP 认证成绩晋级参赛。
+    match_patterns:
+      include:
+        - "(?<![A-Za-z])CCSP(?![A-Za-z])"
+        - "CCF\\s*CSP"
+        - "大学生计算机系统与程序设计竞赛"
+      exclude: []
+
+  - id: astar-baidu
+    name: 百度之星·程序设计大赛
+    short_name: 百度之星
+    aliases:
+      - 百度之星
+      - Astar
+    track: algorithm
+    organizer: 百度 / 中国软件行业协会
+    official_url: https://star.baidu.com/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [ceracu-28, beginner]
+    audiences: [undergrad, master]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 人工智能学院
+    team_size: 个人赛
+    typical_months: [5, 6, 7, 8]
+    summary: 国内历史悠久的个人算法程序设计竞赛，零报名门槛，每年暑期举办初赛与全国总决赛。
+    match_patterns:
+      include:
+        - "百度之星"
+      exclude: []
+
+  - id: matiji
+    name: 码蹄杯全国大学生程序设计大赛
+    short_name: 码蹄杯
+    aliases:
+      - 码蹄杯
+      - 码蹄集程序设计大赛
+    track: algorithm
+    organizer: 全国高等学校计算机教育研究会
+    official_url: https://www.matiji.net/
+    notice_urls:
+      - https://www.matiji.net/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [beginner]
+    audiences: [undergrad]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 人工智能学院
+    team_size: 个人赛（本科院校赛道）
+    typical_months: [4, 5, 6, 7, 8]
+    summary: 由全国高校计算机教育研究会主办的新手友好型程序设计赛事，涵盖省赛与国赛，适合低年级算法实战练兵。
+    match_patterns:
+      include:
+        - "码蹄杯"
+      exclude: []
+
+  # ==================== 3. 数学建模与数据科学 (math-data) ====================
+  - id: cumcm
+    name: 全国大学生数学建模竞赛（高教杯）
+    short_name: 国赛数模 CUMCM
+    aliases:
+      - CUMCM
+      - 高教社杯
+      - 高教杯
+      - 全国大学生数学建模竞赛
+      - 国赛数学建模
+    track: math-data
+    organizer: 中国工业与应用数学学会（CSIAM）
+    official_url: https://www.mcm.edu.cn/
+    notice_urls:
+      - https://www.mcm.edu.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, cis-ref]
+    audiences: [undergrad]
+    colleges: []
+    team_size: 3人组队
+    typical_months: [5, 6, 7, 9]
+    summary: 国内规模最大、认可度极高的基础学科竞赛，每年 9 月中旬三天连续建模写作，西大通常春季启动校内选拔与暑训。
+    match_patterns:
+      include:
+        - "全国大学生数学建模竞赛"
+        - "大学生数学建模竞赛"
+        - "(?<![A-Za-z])CUMCM(?![A-Za-z])"
+        - "高教社?杯[^\\n]{0,12}数学建模"
+      exclude:
+        - "美国大学生数学建模"
+        - "MCM\\s*/\\s*ICM"
+        - "美赛"
+        - "研究生数学建模"
+
+  - id: mcm-icm
+    name: 美国大学生数学建模竞赛（MCM/ICM）
+    short_name: 美赛 MCM/ICM
+    aliases:
+      - MCM
+      - ICM
+      - MCM/ICM
+      - 美国大学生数学建模竞赛
+      - 美赛
+    track: math-data
+    organizer: COMAP（美国数学及其应用联合会）
+    official_url: https://www.comap.com/contests/mcm-icm
+    notice_urls:
+      - https://www.comap.com/contests/mcm-icm
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cis-ref]
+    audiences: [undergrad]
+    colleges: []
+    team_size: 1–3人组队
+    typical_months: [1, 2]
+    summary: 国际知名数学建模赛事，通常在每年寒假（1 月下旬至 2 月）进行四天连续英文建模写作。
+    match_patterns:
+      include:
+        - "(?<![A-Za-z])MCM\\s*/\\s*ICM(?![A-Za-z])"
+        - "美国大学生数学建模"
+        - "美赛[^\\n]{0,8}(?:建模|报名|培训|选拔)"
+      exclude:
+        - "全国大学生数学建模"
+
+  - id: c4-bigdata
+    name: 中国高校计算机大赛-大数据挑战赛
+    short_name: C4 大数据挑战赛
+    aliases:
+      - 大数据挑战赛
+      - 高校计算机大赛大数据挑战赛
+    track: math-data
+    organizer: 全国高等学校计算机教育研究会
+    official_url: https://www.c4best.cn/
+    notice_urls:
+      - https://www.c4best.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, ceracu-28, cis-ref]
+    audiences: [undergrad, master, phd]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 人工智能学院
+      - 数学与统计学院
+    team_size: 1–3人组队
+    typical_months: [4, 5, 6, 7, 8]
+    summary: 聚焦真实产业场景的大数据挖掘与机器学习挑战赛，属于中国高校计算机大赛核心赛道。
+    match_patterns:
+      include:
+        - "(?:中国高校计算机大赛[^\\n]{0,8})?大数据挑战赛"
+      exclude: []
+
+  - id: tipdm-teddy
+    name: “泰迪杯”数据挖掘挑战赛
+    short_name: 泰迪杯
+    aliases:
+      - 泰迪杯
+      - 泰迪杯数据挖掘
+    track: math-data
+    organizer: 泰迪杯数据挖掘挑战赛组委会
+    official_url: https://www.tipdmcup.cn/
+    notice_urls:
+      - https://www.tipdmcup.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [ceracu-28]
+    audiences: [undergrad, master]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 数学与统计学院
+      - 人工智能学院
+    team_size: 1–3人组队
+    typical_months: [2, 3, 4]
+    summary: 面向数据科学、机器学习与工程数据分析的经典建模挑战赛，通常每年春季开赛。
+    match_patterns:
+      include:
+        - "泰迪杯"
+      exclude: []
+
+  - id: wutong-bigdata
+    name: 中国移动“梧桐杯”大数据创新大赛
+    short_name: 梧桐杯
+    aliases:
+      - 梧桐杯
+      - 梧桐杯大数据创新大赛
+    track: math-data
+    organizer: 中国移动通信集团 / 共青团中央青年发展部
+    official_url: https://bigdata.10086.cn/honghu/hhweb/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [ceracu-28]
+    audiences: [undergrad, master, phd]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 人工智能学院
+      - 数学与统计学院
+    team_size: 1–3人组队
+    typical_months: [9, 10, 11, 12]
+    summary: 依托运营商真实数据场景的大数据技术应用与数据安全创新赛事，设算法、技术与应用赛道。
+    match_patterns:
+      include:
+        - "梧桐杯"
+      exclude: []
+
+  - id: cmc-math
+    name: 全国大学生数学竞赛（CMC）
+    short_name: 大学生数学竞赛
+    aliases:
+      - CMC
+      - 全国大学生数学竞赛
+    track: math-data
+    organizer: 中国数学会
+    official_url: https://www.cms.org.cn/
+    notice_urls:
+      - https://www.cms.org.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [beginner]
+    audiences: [undergrad]
+    colleges:
+      - 数学与统计学院
+    team_size: 个人赛
+    typical_months: [9, 10, 11]
+    summary: 中国数学会主办的全国性基础数学个人赛，分数学类与非数学类（工科/经管等），每年秋季初赛。
+    match_patterns:
+      include:
+        - "全国大学生数学竞赛"
+        - "大学生数学竞赛[^\\n]{0,8}(?:初赛|决赛|报名|通知)"
+      exclude:
+        - "数学建模"
+
+  - id: cra-market-survey
+    name: 全国大学生市场调查与分析大赛
+    short_name: 正大杯 / 市调大赛
+    aliases:
+      - 市调大赛
+      - 正大杯
+      - 市场调查与分析大赛
+    track: math-data
+    organizer: 中国商业统计学会
+    official_url: https://www.china-cssc.org/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad, master]
+    colleges:
+      - 数学与统计学院
+      - 经济管理学院
+      - 商贸学院
+    team_size: 3–5人组队
+    typical_months: [9, 10, 11, 3, 4, 5]
+    summary: 结合统计抽样、数据分析与商业调研报告的跨学科白名单竞赛，需先通过秋季知识赛网考。
+    match_patterns:
+      include:
+        - "市场调查与分析大赛"
+        - "正大杯[^\\n]{0,12}(?:市调|市场调查)"
+      exclude: []
+
+  # ==================== 4. 软件与计算机应用 (software) ====================
+  - id: jsjds
+    name: 中国大学生计算机设计大赛
+    short_name: 计算机设计大赛
+    aliases:
+      - 计算机设计大赛
+      - 4C大赛
+      - 中国大学生计算机设计大赛
+    track: software
+    organizer: 中国大学生计算机设计大赛组织委员会
+    official_url: https://jsjds.blcu.edu.cn/
+    notice_urls:
+      - https://jsjds.blcu.edu.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, ceracu-28, cis-ref, beginner]
+    audiences: [undergrad]
+    colleges: []
+    team_size: 1–5人组队
+    typical_months: [3, 4, 5, 7, 8]
+    summary: 覆盖软件应用与开发、微课、物联网、大数据、人工智能、信息可视化与数媒动漫等大类的综合作品赛。
+    match_patterns:
+      include:
+        - "中国大学生计算机设计大赛"
+        - "大学生计算机设计大赛"
+      exclude: []
+
+  - id: cnsoftbei
+    name: “中国软件杯”大学生软件设计大赛
+    short_name: 中国软件杯
+    aliases:
+      - 中国软件杯
+      - 软件杯
+    track: software
+    organizer: 工业和信息化部、教育部、江苏省人民政府
+    official_url: https://www.cnsoftbei.com/
+    notice_urls:
+      - https://www.cnsoftbei.com/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, ceracu-28, cis-ref]
+    audiences: [undergrad, master]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 人工智能学院
+    team_size: 1–4人组队
+    typical_months: [4, 5, 6, 7, 8]
+    summary: 由龙头软件企业出题的公益性软件工程开发大赛，强调系统完整度与产业落地的工程能力。
+    match_patterns:
+      include:
+        - "中国软件杯"
+        - "大学生软件设计大赛"
+      exclude: []
+
+  - id: c4-mobile
+    name: 中国高校计算机大赛-移动应用创新赛
+    short_name: C4 移动应用创新赛
+    aliases:
+      - 移动应用创新赛
+      - 高校计算机大赛移动应用创新赛
+    track: software
+    organizer: 全国高等学校计算机教育研究会 / 浙江大学
+    official_url: https://www.appcontest.net/
+    notice_urls:
+      - https://www.appcontest.net/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, ceracu-28, cis-ref]
+    audiences: [undergrad, master, phd]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 人工智能学院
+    team_size: 1–4人组队
+    typical_months: [4, 5, 6, 7, 8]
+    summary: 聚焦移动端交互设计与工程实现的高校创新开发赛事，注重创意体验、产品打磨与社会价值。
+    match_patterns:
+      include:
+        - "移动应用创新赛"
+      exclude: []
+
+  - id: c4-wechat
+    name: 中国高校计算机大赛-微信小程序应用开发赛
+    short_name: C4 微信小程序赛
+    aliases:
+      - 微信小程序应用开发赛
+      - 微信应用开发赛
+    track: software
+    organizer: 全国高等学校计算机教育研究会 / 清华大学 / 腾讯微信
+    official_url: https://developers.weixin.qq.com/community/competition
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [cahe-84, cis-ref, beginner]
+    audiences: [undergrad, master, phd]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 人工智能学院
+    team_size: 1–4人组队
+    typical_months: [3, 4, 5, 6, 7, 8]
+    summary: 面向高校学生的微信小程序创意设计与全栈开发赛事，上手快、作品展示度高，适合低年级组队。
+    match_patterns:
+      include:
+        - "微信小程序应用开发赛"
+        - "小程序应用开发赛"
+      exclude: []
+
+  - id: fwwb
+    name: 中国大学生服务外包创新创业大赛
+    short_name: 服务外包大赛
+    aliases:
+      - 服创大赛
+      - 服务外包大赛
+      - 中国大学生服务外包创新创业大赛
+    track: software
+    organizer: 教育部、商务部、无锡市人民政府
+    official_url: https://www.fwwb.org.cn/
+    notice_urls:
+      - https://www.fwwb.org.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, ceracu-28]
+    audiences: [undergrad, master]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 人工智能学院
+      - 经济管理学院
+    team_size: 1–5人组队
+    typical_months: [12, 1, 2, 3, 4, 5]
+    summary: 分企业命题类（A 类）与创业实践类（B 类），紧密对接软件服务外包与数字产业真实需求。
+    match_patterns:
+      include:
+        - "服务外包创新创业大赛"
+        - "中国大学生服务外包"
+      exclude: []
+
+  - id: ncccu
+    name: 全国大学生计算机应用能力与信息素养大赛
+    short_name: 计算机应用与信息素养大赛
+    aliases:
+      - 计算机应用能力与信息素养大赛
+      - 全国大学生计算机应用能力与数字素养大赛
+    track: software
+    organizer: 全国高等院校计算机基础教育研究会
+    official_url: https://www.51ds.org.cn/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [ceracu-28, beginner]
+    audiences: [undergrad]
+    colleges: []
+    team_size: 个人或团队赛
+    typical_months: [3, 4, 5]
+    summary: 面向全校各专业本科生的计算机应用、数字媒体与信息素养综合赛事，入门门槛友好。
+    match_patterns:
+      include:
+        - "计算机应用能力与(?:信息|数字)素养大赛"
+      exclude: []
+
+  - id: sw-innovation
+    name: 全国大学生软件创新大赛
+    short_name: 全国软件创新大赛
+    aliases:
+      - 全国大学生软件创新大赛
+      - 软件创新大赛
+    track: software
+    organizer: 示范性软件学院联盟
+    official_url: https://www.swcontest.com.cn/
+    notice_urls:
+      - https://www.swcontest.com.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [ceracu-28]
+    audiences: [undergrad]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+    team_size: 1–4人组队
+    typical_months: [11, 12, 3, 4, 5]
+    summary: 由国家示范性软件学院联盟主办的软件工程创新赛事，聚焦软件架构、系统安全与前沿应用开发。
+    match_patterns:
+      include:
+        - "全国大学生软件创新大赛"
+      exclude: []
+
+  - id: mooctest
+    name: 全国大学生软件测试大赛
+    short_name: 软件测试大赛
+    aliases:
+      - 软件测试大赛
+      - 慕测软件测试大赛
+    track: software
+    organizer: 教育部软件工程专业教指委 / 软件测试大赛组委会
+    official_url: https://www.mooctest.org/
+    notice_urls:
+      - https://www.mooctest.org/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [ceracu-28, beginner]
+    audiences: [undergrad, master]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+    team_size: 个人赛或团体赛
+    typical_months: [9, 10, 11]
+    summary: 专注开发者测试、Web 应用测试、嵌入式测试与安全测试的专项工程竞赛，每年秋季开赛。
+    match_patterns:
+      include:
+        - "全国大学生软件测试大赛"
+        - "软件测试大赛"
+      exclude: []
+
+  - id: nccc
+    name: 全国高校计算机能力挑战赛
+    short_name: 计算机能力挑战赛
+    aliases:
+      - 高校计算机能力挑战赛
+      - 全国高校计算机能力挑战赛
+    track: software
+    organizer: 全国高等学校计算机教育研究会
+    official_url: https://www.ncccu.org.cn/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [ceracu-28, beginner]
+    audiences: [undergrad, master]
+    colleges: []
+    team_size: 个人赛或团队赛
+    typical_months: [9, 10, 11, 12]
+    summary: 涵盖程序设计、大数据、人工智能、Office 高级应用与数字媒体等赛道的高校计算机综合挑战赛。
+    match_patterns:
+      include:
+        - "全国高校计算机能力挑战赛"
+      exclude: []
+
+  - id: pan-pearl-cs
+    name: 海峡两岸暨港澳地区大学生计算机创新作品赛
+    short_name: 泛珠三角 / 两岸计算机作品赛
+    aliases:
+      - 泛珠三角大学生计算机作品赛
+      - 海峡两岸暨港澳地区大学生计算机创新作品赛
+    track: software
+    organizer: 全国高等学校计算机教育研究会 / 广东省计算机学会等
+    official_url: https://www.gdcs.org.cn/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [ceracu-28]
+    audiences: [undergrad]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 人工智能学院
+    team_size: 1–4人组队
+    typical_months: [4, 5, 6, 7]
+    summary: 面向两岸及港澳地区高校学生的计算机软硬件创新作品展示与答辩赛事。
+    match_patterns:
+      include:
+        - "海峡两岸暨港澳地区大学生计算机创新作品赛"
+        - "泛珠三角[^\\n]{0,8}计算机作品赛"
+      exclude: []
+
+  # ==================== 5. 人工智能与机器人 (ai-robotics) ====================
+  - id: robomaster-robocon
+    name: 全国大学生机器人大赛（RoboMaster / ROBOCON / RoboTac）
+    short_name: RoboMaster / 机器人大赛
+    aliases:
+      - RoboMaster
+      - ROBOCON
+      - RoboTac
+      - 全国大学生机器人大赛
+      - 机甲大师
+    track: ai-robotics
+    organizer: 共青团中央 / 全国学联 / 大疆创新等
+    official_url: https://www.robomaster.com/
+    notice_urls:
+      - https://www.robomaster.com/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, cis-ref]
+    audiences: [undergrad, master]
+    colleges:
+      - 人工智能学院
+      - 工程技术学院
+      - 电子信息工程学院
+      - 计算机与信息科学学院 / 软件学院
+    team_size: 跨学院战队协作
+    typical_months: [10, 11, 5, 6, 7, 8]
+    summary: 国内最具工程影响力的大学生机器人综合赛事，包含 RoboMaster 机甲大师、ROBOCON 与 RoboTac。
+    match_patterns:
+      include:
+        - "全国大学生机器人大赛"
+        - "(?<![A-Za-z])RoboMaster(?![A-Za-z])"
+        - "(?<![A-Za-z])ROBOCON(?![A-Za-z])"
+        - "机甲大师"
+      exclude: []
+
+  - id: robocup-china
+    name: 中国机器人大赛暨 RoboCup 机器人世界杯中国赛
+    short_name: RoboCup 中国赛
+    aliases:
+      - RoboCup
+      - 中国机器人大赛
+    track: ai-robotics
+    organizer: 中国自动化学会
+    official_url: https://crc.drct-caa.org.cn/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [cahe-84, cis-ref]
+    audiences: [undergrad, master]
+    colleges:
+      - 人工智能学院
+      - 计算机与信息科学学院 / 软件学院
+      - 电子信息工程学院
+      - 工程技术学院
+    team_size: 2–5人组队
+    typical_months: [5, 6, 7, 8, 10]
+    summary: 中国自动化学会主办的权威机器人技术竞赛，涵盖足球仿真、服务机器人、医疗与工业机器人等方向。
+    match_patterns:
+      include:
+        - "中国机器人大赛"
+        - "(?<![A-Za-z])RoboCup(?![A-Za-z])"
+      exclude:
+        - "中国机器人及人工智能大赛"
+
+  - id: caai-crai
+    name: 中国机器人及人工智能大赛
+    short_name: 机器人及人工智能大赛
+    aliases:
+      - CRAI
+      - 中国机器人及人工智能大赛
+    track: ai-robotics
+    organizer: 中国人工智能学会（CAAI）
+    official_url: https://www.caairobot.com/
+    notice_urls:
+      - https://www.caairobot.com/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, cis-ref]
+    audiences: [undergrad, master]
+    colleges:
+      - 人工智能学院
+      - 计算机与信息科学学院 / 软件学院
+      - 电子信息工程学院
+    team_size: 1–3人组队
+    typical_months: [3, 4, 5, 7, 8]
+    summary: 中国人工智能学会主办的全国性赛事，设创新赛、竞技赛、应用赛与任务挑战赛四大类。
+    match_patterns:
+      include:
+        - "中国机器人及人工智能大赛"
+      exclude: []
+
+  - id: c4-ai
+    name: 中国高校计算机大赛-人工智能创意赛
+    short_name: C4 人工智能创意赛
+    aliases:
+      - 人工智能创意赛
+      - C4-AI
+    track: ai-robotics
+    organizer: 全国高等学校计算机教育研究会 / 浙江大学
+    official_url: https://www.c4best.cn/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [cahe-84, ceracu-28, cis-ref]
+    audiences: [undergrad, master, phd]
+    colleges:
+      - 人工智能学院
+      - 计算机与信息科学学院 / 软件学院
+    team_size: 1–3人组队
+    typical_months: [4, 5, 6, 7, 8]
+    summary: 面向深度学习与大模型工程落地的高校 AI 创新作品赛，属于中国高校计算机大赛核心分赛。
+    match_patterns:
+      include:
+        - "(?:中国高校计算机大赛[^\\n]{0,8})?人工智能创意赛"
+      exclude: []
+
+  - id: aic-global
+    name: 全球校园人工智能算法精英大赛
+    short_name: 全球校园 AI 算法大赛
+    aliases:
+      - 全球校园人工智能算法精英大赛
+      - AI算法精英大赛
+    track: ai-robotics
+    organizer: 江苏省人工智能学会 / 大赛全国组委会
+    official_url: https://www.digix.org.cn/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [cahe-84, ceracu-28]
+    audiences: [undergrad, master, phd]
+    colleges:
+      - 人工智能学院
+      - 计算机与信息科学学院 / 软件学院
+      - 数学与统计学院
+    team_size: 1–3人组队
+    typical_months: [6, 7, 8, 9, 10, 11]
+    summary: 聚焦算法创新、产业应用与智能系统的全国性白名单 AI 竞赛，涵盖视觉、大模型与具身智能方向。
+    match_patterns:
+      include:
+        - "全球校园人工智能算法精英大赛"
+      exclude: []
+
+  - id: tianchi-aliyun
+    name: 阿里云天池大学生竞赛
+    short_name: 阿里云天池竞赛
+    aliases:
+      - 天池大赛
+      - 阿里云天池
+    track: ai-robotics
+    organizer: 阿里云天池平台 / 高校计算机教育研究会合作赛事
+    official_url: https://tianchi.aliyun.com/competition
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [ceracu-28]
+    audiences: [undergrad, master, phd]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 人工智能学院
+      - 数学与统计学院
+    team_size: 1–3人组队
+    typical_months: [3, 4, 6, 9, 10]
+    summary: 依托真实云计算与产业数据的算法与系统挑战系列赛，常年开放多场 AI 与数据挖掘专题赛。
+    match_patterns:
+      include:
+        - "阿里云天池[^\\n]{0,10}(?:竞赛|大赛)"
+        - "天池大学生(?:竞赛|大赛)"
+      exclude: []
+
+  - id: robot-creative
+    name: 中国高校智能机器人创意大赛
+    short_name: 智能机器人创意大赛
+    aliases:
+      - 中国高校智能机器人创意大赛
+    track: ai-robotics
+    organizer: 中国高校智能机器人创意大赛组委会
+    official_url: https://www.robotcontest.cn/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad, master]
+    colleges:
+      - 人工智能学院
+      - 工程技术学院
+      - 电子信息工程学院
+    team_size: 1–3人组队
+    typical_months: [4, 5, 6, 7, 8]
+    summary: 设创意设计、格斗与魔方机器人等主题赛项，注重机械结构、感知控制与场景创意结合。
+    match_patterns:
+      include:
+        - "中国高校智能机器人创意大赛"
+      exclude: []
+
+  - id: raicom
+    name: 睿抗机器人开发者大赛（RAICOM）
+    short_name: 睿抗 RAICOM
+    aliases:
+      - RAICOM
+      - RoboCom
+      - 睿抗机器人开发者大赛
+    track: ai-robotics
+    organizer: 工业和信息化部人才交流中心
+    official_url: https://www.raicom.com.cn/
+    notice_urls:
+      - https://www.raicom.com.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad, master]
+    colleges:
+      - 人工智能学院
+      - 计算机与信息科学学院 / 软件学院
+      - 工程技术学院
+    team_size: 1–4人组队
+    typical_months: [4, 5, 6, 7, 8]
+    summary: 面向机器人开发、数字创意与智能制造的全国白名单竞赛，含 CAIA 数字文化、CAIP 信息技术创新等赛道。
+    match_patterns:
+      include:
+        - "睿抗机器人开发者大赛"
+        - "(?<![A-Za-z])RAICOM(?![A-Za-z])"
+      exclude: []
+
+  # ==================== 6. 系统、硬件与物联网 (systems-hardware) ====================
+  - id: nuedc
+    name: 全国大学生电子设计竞赛
+    short_name: 电赛 NUEDC
+    aliases:
+      - NUEDC
+      - 全国电赛
+      - 电子设计竞赛
+      - 全国大学生电子设计竞赛
+    track: systems-hardware
+    organizer: 教育部高等教育司 / 工业和信息化部人事教育司
+    official_url: https://www.nuedc-training.com.cn/
+    notice_urls:
+      - https://www.nuedc-training.com.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, cis-ref]
+    audiences: [undergrad]
+    colleges:
+      - 电子信息工程学院
+      - 人工智能学院
+      - 计算机与信息科学学院 / 软件学院
+      - 物理科学与技术学院
+    team_size: 3人组队
+    typical_months: [5, 6, 7, 8]
+    summary: 电子信息与自动化领域最具权威的四年一轮奇数年国赛（偶数年省赛/专题赛），四天三夜限时硬件与嵌入式系统设计。
+    match_patterns:
+      include:
+        - "全国大学生电子设计竞赛"
+        - "(?<![A-Za-z])NUEDC(?![A-Za-z])"
+      exclude:
+        - "研究生电子设计"
+
+  - id: socchina
+    name: 全国大学生嵌入式芯片与系统设计竞赛
+    short_name: 嵌入式芯片竞赛
+    aliases:
+      - 嵌入式芯片与系统设计竞赛
+      - 嵌入式竞赛
+      - SoCChina
+    track: systems-hardware
+    organizer: 中国电子学会
+    official_url: https://www.socchina.net/
+    notice_urls:
+      - https://www.socchina.net/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, ceracu-28, cis-ref]
+    audiences: [undergrad, master]
+    colleges:
+      - 电子信息工程学院
+      - 计算机与信息科学学院 / 软件学院
+      - 人工智能学院
+    team_size: 1–3人组队
+    typical_months: [3, 4, 5, 7, 8]
+    summary: 涵盖芯片应用、芯片设计与 FPGA 创新设计赛道，紧贴国产芯片与嵌入式软硬协同开发。
+    match_patterns:
+      include:
+        - "嵌入式芯片与系统设计竞赛"
+        - "(?<![A-Za-z])SoCChina(?![A-Za-z])"
+      exclude: []
+
+  - id: nscscc
+    name: 全国大学生计算机系统能力大赛
+    short_name: 系统能力大赛 / 龙芯杯
+    aliases:
+      - 龙芯杯
+      - 系统能力大赛
+      - NSCSCC
+      - 全国大学生计算机系统能力大赛
+    track: systems-hardware
+    organizer: 全国高等学校计算机教育研究会
+    official_url: https://www.nscscc.com/
+    notice_urls:
+      - https://www.nscscc.com/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, ceracu-28, cis-ref]
+    audiences: [undergrad]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 电子信息工程学院
+    team_size: 1–4人组队
+    typical_months: [3, 4, 5, 7, 8]
+    summary: 面向 CPU 设计（龙芯杯）、操作系统内核、编译系统与数据库等硬核底层系统能力的国家级赛事。
+    match_patterns:
+      include:
+        - "全国大学生计算机系统能力大赛"
+        - "计算机系统能力大赛"
+        - "龙芯杯"
+        - "(?<![A-Za-z])NSCSCC(?![A-Za-z])"
+      exclude: []
+
+  - id: huawei-ict
+    name: 华为 ICT 大赛
+    short_name: 华为 ICT 大赛
+    aliases:
+      - 华为ICT大赛
+      - 华为 ICT
+    track: systems-hardware
+    organizer: 华为技术有限公司
+    official_url: https://e.huawei.com/cn/talent/portal/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [cahe-84, ceracu-28]
+    audiences: [undergrad, master]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 电子信息工程学院
+      - 人工智能学院
+    team_size: 3人组队（实践/创新赛）
+    typical_months: [9, 10, 11, 3, 5]
+    summary: 覆盖网络、云、计算、昇腾 AI 与鸿蒙创新的全球性 ICT 技能与创新赛事，秋季启动中国区初赛。
+    match_patterns:
+      include:
+        - "华为\\s*ICT\\s*大赛"
+      exclude: []
+
+  - id: iot-china
+    name: 全国大学生物联网设计竞赛
+    short_name: 物联网设计竞赛
+    aliases:
+      - 物联网设计竞赛
+      - 全国大学生物联网设计竞赛
+    track: systems-hardware
+    organizer: 全国高等学校计算机教育研究会
+    official_url: https://iot.sjtu.edu.cn/
+    notice_urls:
+      - https://iot.sjtu.edu.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [ceracu-28]
+    audiences: [undergrad]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 电子信息工程学院
+      - 人工智能学院
+    team_size: 1–4人组队
+    typical_months: [3, 4, 5, 7, 8]
+    summary: 聚焦传感感知、边缘计算、云端协同与智能终端开发的全国物联网工程实践竞赛。
+    match_patterns:
+      include:
+        - "全国大学生物联网设计竞赛"
+        - "物联网设计竞赛"
+      exclude: []
+
+  - id: h3c-cup
+    name: “新华三杯”全国大学生数字技术大赛
+    short_name: 新华三杯
+    aliases:
+      - 新华三杯
+      - 新华三杯数字技术大赛
+    track: systems-hardware
+    organizer: 紫光股份旗下新华三集团 / 全国高等院校计算机基础教育研究会
+    official_url: https://www.h3c.com/cn/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [ceracu-28]
+    audiences: [undergrad]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 电子信息工程学院
+    team_size: 个人赛或团队赛
+    typical_months: [9, 10, 11, 12]
+    summary: 聚焦路由交换、网络安全、云计算与数字化基础设施运维的实战技能竞赛。
+    match_patterns:
+      include:
+        - "新华三杯"
+      exclude: []
+
+  - id: smartcar
+    name: 全国大学生智能汽车竞赛
+    short_name: 智能汽车竞赛
+    aliases:
+      - 智能车竞赛
+      - 全国大学生智能汽车竞赛
+    track: systems-hardware
+    organizer: 中国自动化学会
+    official_url: https://www.smartcar.zone/
+    notice_urls:
+      - https://www.smartcar.zone/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad]
+    colleges:
+      - 人工智能学院
+      - 电子信息工程学院
+      - 工程技术学院
+    team_size: 3–5人组队
+    typical_months: [3, 4, 5, 7, 8]
+    summary: 融合控制算法、机器视觉、传感器融合与硬件电路的经典自主车模竞速赛事。
+    match_patterns:
+      include:
+        - "全国大学生智能汽车竞赛"
+        - "智能汽车竞赛"
+      exclude: []
+
+  - id: univ-ic
+    name: 全国大学生集成电路创新创业大赛（集创赛）
+    short_name: 集创赛
+    aliases:
+      - 集创赛
+      - 集成电路创新创业大赛
+    track: systems-hardware
+    organizer: 工业和信息化部人才交流中心
+    official_url: https://univ.ciciec.com/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad, master, phd]
+    colleges:
+      - 电子信息工程学院
+      - 物理科学与技术学院
+      - 计算机与信息科学学院 / 软件学院
+    team_size: 1–3人组队
+    typical_months: [1, 2, 3, 4, 7, 8]
+    summary: 聚焦模拟/数字芯片设计、EDA、封装测试与芯片应用的集成电路领域龙头赛事。
+    match_patterns:
+      include:
+        - "集成电路创新创业大赛"
+        - "集创赛"
+      exclude: []
+
+  - id: opt-design
+    name: 全国大学生光电设计竞赛
+    short_name: 光电设计竞赛
+    aliases:
+      - 全国大学生光电设计竞赛
+      - 光电赛
+    track: systems-hardware
+    organizer: 中国光学学会
+    official_url: https://gd.moocollege.com/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad, master]
+    colleges:
+      - 物理科学与技术学院
+      - 电子信息工程学院
+    team_size: 3人组队
+    typical_months: [4, 5, 6, 7, 8]
+    summary: 中国光学学会主办的光电信息工程实践赛事，涵盖光学系统设计、光电检测与创意实物赛题。
+    match_patterns:
+      include:
+        - "全国大学生光电设计竞赛"
+      exclude: []
+
+  - id: datang-cup
+    name: “大唐杯”全国大学生新一代信息通信技术大赛
+    short_name: 大唐杯
+    aliases:
+      - 大唐杯
+      - 新一代信息通信技术大赛
+    track: systems-hardware
+    organizer: 工业和信息化部人才交流中心 / 中国通信企业协会
+    official_url: https://dtcup.dtxiaotangren.com/
+    notice_urls:
+      - https://dtcup.dtxiaotangren.com/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad, master]
+    colleges:
+      - 电子信息工程学院
+      - 计算机与信息科学学院 / 软件学院
+    team_size: 2人组队
+    typical_months: [1, 2, 3, 4, 5, 7]
+    summary: 围绕 5G/6G 移动通信、信息通信工程实践与产教融合创新应用的专业通信技术竞赛。
+    match_patterns:
+      include:
+        - "大唐杯"
+        - "新一代信息通信技术大赛"
+      exclude: []
+
+  # ==================== 7. 网络与信息安全 (security) ====================
+  - id: ciscn
+    name: 全国大学生信息安全竞赛（CISCN）
+    short_name: 信安国赛 CISCN
+    aliases:
+      - CISCN
+      - 全国大学生信息安全竞赛
+      - 信息安全国赛
+    track: security
+    organizer: 教育部高等学校网络空间安全专业教学指导委员会
+    official_url: https://www.ciscn.cn/
+    notice_urls:
+      - https://www.ciscn.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, ceracu-28, cis-ref]
+    audiences: [undergrad]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 人工智能学院
+    team_size: 1–4人组队
+    typical_months: [3, 4, 5, 7, 8]
+    summary: 国内网络安全领域最高认可度的大学生竞赛，分为信息安全作品赛与创新实践能力赛（CTF 攻防）。
+    match_patterns:
+      include:
+        - "全国大学生信息安全竞赛"
+        - "(?<![A-Za-z])CISCN(?![A-Za-z])"
+      exclude:
+        - "信息安全与对抗"
+
+  - id: c4-net
+    name: 中国高校计算机大赛-网络技术挑战赛
+    short_name: C4 网络技术挑战赛
+    aliases:
+      - 网络技术挑战赛
+      - 高校计算机大赛网络技术挑战赛
+    track: security
+    organizer: 全国高等学校计算机教育研究会
+    official_url: https://net.c4best.cn/
+    notice_urls:
+      - https://net.c4best.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, ceracu-28, cis-ref]
+    audiences: [undergrad, master, phd]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+      - 电子信息工程学院
+    team_size: 1–6人组队
+    typical_months: [3, 4, 5, 6, 8]
+    summary: 聚焦网络空间安全、软件定义网络、工业互联网与创新网络协议实现的中国高校计算机大赛分赛。
+    match_patterns:
+      include:
+        - "(?:中国高校计算机大赛[^\\n]{0,8})?网络技术挑战赛"
+      exclude: []
+
+  - id: iscc
+    name: 全国大学生信息安全与对抗技术竞赛（ISCC）
+    short_name: ISCC
+    aliases:
+      - ISCC
+      - 信息安全与对抗技术竞赛
+    track: security
+    organizer: 中国兵工学会 / 北京理工大学
+    official_url: https://www.isclab.org.cn/
+    notice_urls:
+      - https://www.isclab.org.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [ceracu-28]
+    audiences: [undergrad, master]
+    colleges:
+      - 计算机与信息科学学院 / 软件学院
+    team_size: 个人或团队赛
+    typical_months: [4, 5, 8]
+    summary: 专注线上 CTF 攻防、智能安全与数据对抗演练的全国信息安全传统品牌赛事。
+    match_patterns:
+      include:
+        - "(?<![A-Za-z])ISCC(?![A-Za-z])"
+        - "信息安全与对抗技术竞赛"
+      exclude: []
+
+  # ==================== 8. 跨学科通用白名单 (general-academic) ====================
+  - id: fltrp-etic
+    name: “外研社·国才杯”“理解当代中国”全国大学生外语能力大赛
+    short_name: 外研社·国才杯
+    aliases:
+      - 外研社杯
+      - 国才杯
+      - 外研社·国才杯
+      - 理解当代中国全国大学生外语能力大赛
+    track: general-academic
+    organizer: 北京外国语大学 / 外语教学与研究出版社
+    official_url: https://ucc.fltrp.com/
+    notice_urls:
+      - https://ucc.fltrp.com/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, beginner]
+    audiences: [undergrad, master]
+    colleges: []
+    team_size: 个人赛
+    typical_months: [6, 9, 10, 11]
+    summary: 覆盖国际传播综合能力、演讲、笔译、口译与多语种的权威外语白名单大赛，全校各专业均可参加。
+    match_patterns:
+      include:
+        - "外研社[·.\\s]*国才杯"
+        - "理解当代中国[^\\n]{0,10}外语能力大赛"
+      exclude: []
+
+  - id: sun-ada
+    name: 全国大学生广告艺术大赛（大广赛）
+    short_name: 大广赛
+    aliases:
+      - 大广赛
+      - 全国大学生广告艺术大赛
+    track: general-academic
+    organizer: 全国大学生广告艺术大赛组委会
+    official_url: https://www.sun-ada.net/
+    notice_urls:
+      - https://www.sun-ada.net/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84, beginner]
+    audiences: [undergrad, master]
+    colleges:
+      - 新闻传媒学院
+      - 美术学院
+      - 文学院
+    team_size: 1–5人组队
+    typical_months: [3, 4, 5, 6]
+    summary: 覆盖平面、视频、动画、互动、策划案与文案的全国性创意传播白名单大赛，春季发布企业命题。
+    match_patterns:
+      include:
+        - "全国大学生广告艺术大赛"
+        - "大广赛"
+      exclude: []
+
+  - id: jienengjianpai
+    name: 全国大学生节能减排社会实践与科技竞赛
+    short_name: 节能减排竞赛
+    aliases:
+      - 节能减排大赛
+      - 节能减排社会实践与科技竞赛
+    track: general-academic
+    organizer: 教育部高等学校能源动力类专业教学指导委员会
+    official_url: https://www.jienengjianpai.org/
+    notice_urls:
+      - https://www.jienengjianpai.org/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad, master, phd]
+    colleges: []
+    team_size: 1–7人组队
+    typical_months: [3, 4, 5, 8]
+    summary: 围绕“节能减排、绿色能源”主题的全国高校科技作品与社会实践调查竞赛，鼓励跨学科组队。
+    match_patterns:
+      include:
+        - "节能减排社会实践与科技竞赛"
+        - "全国大学生节能减排"
+      exclude: []
+
+  - id: culsc
+    name: 全国大学生生命科学竞赛
+    short_name: 生命科学竞赛
+    aliases:
+      - CULSC
+      - 全国大学生生命科学竞赛
+    track: general-academic
+    organizer: 全国大学生生命科学竞赛委员会
+    official_url: https://culsc.cn/
+    notice_urls:
+      - https://culsc.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad]
+    colleges:
+      - 生命科学学院
+      - 农学与生物科技学院
+      - 植物保护学院
+      - 园艺园林学院
+      - 动物科学技术学院
+      - 动物医学院
+      - 水产学院
+      - 药学院 / 中医药学院
+      - 蚕桑纺织与生物质科学学院
+      - 食品科学学院
+    team_size: 1–5人组队
+    typical_months: [9, 10, 3, 4, 7]
+    summary: 生命科学、农林与医药类专业核心白名单赛事，设科学探究类与创新创业类双赛道。
+    match_patterns:
+      include:
+        - "全国大学生生命科学竞赛"
+        - "(?<![A-Za-z])CULSC(?![A-Za-z])"
+      exclude: []
+
+  - id: cupet
+    name: 全国大学生物理实验竞赛
+    short_name: 物理实验竞赛
+    aliases:
+      - 全国大学生物理实验竞赛
+      - CUPET
+    track: general-academic
+    organizer: 国家级实验教学示范中心联席会物理学科组 / 中国物理学会
+    official_url: https://wlsycx.moocollege.com/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad]
+    colleges:
+      - 物理科学与技术学院
+      - 材料与能源学院
+    team_size: 1–5人组队
+    typical_months: [4, 5, 9, 10, 11]
+    summary: 物理与工科类重要白名单学科竞赛，包含命题类、自选类与物理实验讲课类作品。
+    match_patterns:
+      include:
+        - "全国大学生物理实验竞赛"
+      exclude: []
+
+  - id: chemlab
+    name: 全国大学生化学实验创新设计大赛
+    short_name: 化学实验创新设计大赛
+    aliases:
+      - 化学实验创新设计大赛
+      - 化学实验创新设计竞赛
+    track: general-academic
+    organizer: 中国化学会 / 教育部高校国家级实验教学示范中心联席会
+    official_url: https://cid.nju.edu.cn/
+    notice_urls:
+      - https://cid.nju.edu.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad]
+    colleges:
+      - 化学化工学院
+      - 材料与能源学院
+      - 药学院 / 中医药学院
+    team_size: 3人组队
+    typical_months: [3, 4, 5, 7, 8]
+    summary: 化学与化工相关专业核心白名单赛事，分新创实验、改进实验与科普实验三类。
+    match_patterns:
+      include:
+        - "全国大学生化学实验创新设计"
+      exclude: []
+
+  - id: umic
+    name: 全国大学生机械创新设计大赛
+    short_name: 机械创新设计大赛
+    aliases:
+      - 机械创新设计大赛
+      - UMIC
+    track: general-academic
+    organizer: 全国大学生机械创新设计大赛组委会
+    official_url: https://www.ckcest.cn/umic/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad]
+    colleges:
+      - 工程技术学院
+    team_size: 1–5人组队
+    typical_months: [3, 4, 5, 7]
+    summary: 两年一届的机械工程权威白名单竞赛，强调机构创新设计、样机制作与实物演示。
+    match_patterns:
+      include:
+        - "全国大学生机械创新设计大赛"
+      exclude: []
+
+  - id: structural-design
+    name: 全国大学生结构设计竞赛
+    short_name: 结构设计竞赛
+    aliases:
+      - 全国大学生结构设计竞赛
+      - 结构赛
+    track: general-academic
+    organizer: 中国高等教育学会工程教育专业委员会 / 高等学校土木工程学科专指委
+    official_url: https://www.structurecontest.com/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad]
+    colleges:
+      - 工程技术学院
+    team_size: 3人组队
+    typical_months: [4, 5, 6, 10, 11]
+    summary: 土木工程与力学类旗舰白名单赛事，考查轻质结构模型设计与现场加载试验能力。
+    match_patterns:
+      include:
+        - "全国大学生结构设计竞赛"
+      exclude: []
+
+  - id: zhoupeiyuan
+    name: 全国周培源大学生力学竞赛
+    short_name: 周培源力学竞赛
+    aliases:
+      - 周培源力学竞赛
+      - 全国周培源大学生力学竞赛
+    track: general-academic
+    organizer: 中国力学学会 / 周培源基金会
+    official_url: https://www.cstam.org.cn/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad, master]
+    colleges:
+      - 工程技术学院
+      - 物理科学与技术学院
+      - 数学与统计学院
+    team_size: 个人赛及团体赛
+    typical_months: [3, 4, 5]
+    summary: 奇数年举办的力学基础学科全国白名单赛事，重点考查理论力学与材料力学综合分析能力。
+    match_patterns:
+      include:
+        - "周培源[^\\n]{0,8}力学竞赛"
+      exclude: []
+
+  - id: chemdesign
+    name: 全国大学生化工设计竞赛
+    short_name: 化工设计竞赛
+    aliases:
+      - 全国大学生化工设计竞赛
+    track: general-academic
+    organizer: 中国化工学会 / 中国化工教育协会
+    official_url: https://iche.zju.edu.cn/
+    notice_urls:
+      - https://iche.zju.edu.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad]
+    colleges:
+      - 化学化工学院
+      - 材料与能源学院
+    team_size: 5人组队
+    typical_months: [3, 4, 7, 8]
+    summary: 化工专业最具影响力的综合工程设计白名单赛事，要求完成现代化工工艺全流程设计与仿真。
+    match_patterns:
+      include:
+        - "全国大学生化工设计竞赛"
+      exclude: []
+
+  - id: cubec
+    name: 全国高校商业精英挑战赛
+    short_name: 商业精英挑战赛
+    aliases:
+      - 全国高校商业精英挑战赛
+      - CUBEC
+    track: general-academic
+    organizer: 中国国际贸易促进委员会商业行业委员会
+    official_url: https://www.cubec.org.cn/
+    notice_urls:
+      - https://www.cubec.org.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad, master]
+    colleges:
+      - 经济管理学院
+      - 商贸学院
+    team_size: 3–5人组队
+    typical_months: [3, 4, 5, 9, 10, 11]
+    summary: 经管类大型白名单系列赛事，涵盖国际贸易、品牌策划、会计与商业管理案例、创新创业等子赛。
+    match_patterns:
+      include:
+        - "全国高校商业精英挑战赛"
+      exclude: []
+
+  - id: ncda
+    name: 未来设计师·全国高校数字艺术设计大赛（NCDA）
+    short_name: 未来设计师 NCDA
+    aliases:
+      - NCDA
+      - 未来设计师
+      - 全国高校数字艺术设计大赛
+    track: general-academic
+    organizer: 工业和信息化部人才交流中心
+    official_url: https://www.fd.show/
+    notice_urls:
+      - https://www.fd.show/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad, master]
+    colleges:
+      - 美术学院
+      - 新闻传媒学院
+      - 园艺园林学院
+    team_size: 1–5人组队
+    typical_months: [3, 4, 5, 6]
+    summary: 艺术设计与数字创意领域知名白名单赛事，涵盖视觉传达、UI/交互、数字影像、AIGC 与环境设计。
+    match_patterns:
+      include:
+        - "未来设计师[^\\n]{0,16}(?:数字艺术设计大赛|NCDA)"
+        - "全国高校数字艺术设计大赛"
+      exclude: []
+
+  - id: milan-design-week
+    name: 米兰设计周——中国高校设计学科师生优秀作品展
+    short_name: 米兰设计周高校展
+    aliases:
+      - 米兰设计周
+      - 米兰设计周中国高校设计学科师生优秀作品展
+    track: general-academic
+    organizer: 中国教育国际交流协会 / 中国高等教育学会
+    official_url: https://milan-aap.org.cn/
+    notice_urls:
+      - https://milan-aap.org.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [cahe-84]
+    audiences: [undergrad, master, phd]
+    colleges:
+      - 美术学院
+      - 新闻传媒学院
+      - 园艺园林学院
+    team_size: 个人或团队作品
+    typical_months: [1, 2, 3, 4]
+    summary: 设计学科白名单权威赛事展览，设视觉传达、产品设计、数字媒体与公益命题等赛道。
+    match_patterns:
+      include:
+        - "米兰设计周[^\\n]{0,16}(?:作品展|大赛|竞赛|征集)"
+      exclude: []
+
+  - id: cpipc-grad
+    name: 中国研究生创新实践系列大赛
+    short_name: 研创赛系列
+    aliases:
+      - 研创网
+      - 中国研究生创新实践系列大赛
+      - 中国研究生数学建模竞赛
+      - 中国研究生人工智能创新大赛
+      - 中国研究生电子设计竞赛
+    track: general-academic
+    organizer: 教育部学位管理与研究生教育司指导 / 中国学位与研究生教育学会
+    official_url: https://cpipc.acge.org.cn/
+    notice_urls:
+      - https://cpipc.acge.org.cn/
+    feed_adapter: official-html
+    feed_config: {}
+    tags: [grad-series]
+    audiences: [master, phd]
+    colleges: []
+    team_size: 1–5人组队
+    typical_months: [4, 5, 6, 7, 8, 9]
+    summary: 面向硕博研究生的国家级系列赛事总入口，涵盖研究生数学建模、电子设计、AI 创新、网络安全、机器人等 20 余项主题赛。
+    match_patterns:
+      include:
+        - "中国研究生创新实践系列大赛"
+        - "中国研究生(?:数学建模|人工智能创新|电子设计|网络安全创新|机器人创新设计|智慧城市|创“?芯”?|大数据|能源装备)(?:竞赛|大赛)"
+      exclude: []
+
+  - id: tianjiabing-teaching
+    name: 全国师范生教学技能竞赛（含“田家炳杯”）
+    short_name: 师范生教学技能竞赛
+    aliases:
+      - 田家炳杯
+      - 师范生教学技能竞赛
+      - 全国师范生微课大赛
+    track: general-academic
+    organizer: 教育部高等学校教学指导委员会 / 浙江师范大学等
+    official_url: https://cte.swu.edu.cn/
+    notice_urls: []
+    feed_adapter: none
+    feed_config: {}
+    tags: [beginner]
+    audiences: [undergrad, master]
+    colleges:
+      - 教师教育学院
+      - 教育学部
+      - 心理学部
+      - 文学院
+      - 数学与统计学院
+      - 外国语学院
+      - 物理科学与技术学院
+      - 化学化工学院
+      - 生命科学学院
+      - 历史文化学院 / 民族学院
+      - 地理科学学院
+      - 马克思主义学院
+    team_size: 个人赛
+    typical_months: [5, 6, 9, 10, 11]
+    summary: 面向西南大学各师范专业学生的核心教学基本功赛事，涵盖“田家炳杯”全日制教育硕士及本科师范生教学技能大赛。
+    match_patterns:
+      include:
+        - "田家炳杯"
+        - "(?:全国|重庆市|西南大学)?师范生教学技能(?:竞赛|大赛)"
+      exclude:
+        - "青年教师教学"
+        - "教师教学创新大赛"

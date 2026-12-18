@@ -10,6 +10,7 @@ from urllib.parse import urlencode, urlsplit
 
 from .analyzer import CATEGORIES
 from .audience import normalize_audience_profile
+from .competitions import build_competitions_payload, competitions_calendar, load_catalog
 from .config import SHANGHAI, now
 from .fetcher import CIS_COLLEGE, filter_vsb_query, public_campus_url
 from .storage import CAMPUS_ONLY, PRIVATE_ONLY, PUBLIC, visibility_level
@@ -160,7 +161,7 @@ def calendar(notices):
 
 def atomic_write(path, payload):
     previous = None
-    if path.name in ('notices.json', 'sources.json'):
+    if path.name in ('notices.json', 'sources.json', 'competitions.json'):
         try:
             info = path.lstat()
         except FileNotFoundError:
@@ -249,7 +250,8 @@ def llms_txt(base_url='', *, mcp_enabled=False):
     base = raw_base or 'https://example.org'
     lines = ['# 西南大学通知索引', '非官方服务，时间与要求请以学校原文为准。',
              'public 提供结构化信息；campus_only 仅索引，请通过校园网或 aTrust VPN 查看原文。']
-    for name in ('agent-index.json', 'notices.json', 'sources.json', 'metadata.json', 'rss.xml', 'ddl.ics'):
+    for name in ('agent-index.json', 'notices.json', 'sources.json', 'competitions.json',
+                 'metadata.json', 'rss.xml', 'ddl.ics', 'competitions.ics'):
         lines.append(f'- {base}/data/{name}')
     if mcp_enabled and raw_base:
         lines.append(f'- Remote MCP: {raw_base}/mcp')
@@ -260,7 +262,7 @@ def llms_txt(base_url='', *, mcp_enabled=False):
     return ('\n'.join(lines) + '\n').encode()
 
 
-def export(storage, sources, directory):
+def export(storage, sources, directory, *, catalog=None):
     directory.mkdir(parents=True, exist_ok=True)
     private_sources = {source['id'] for source in sources if visibility_level(source) == PRIVATE_ONLY}
     # Serialize publication so a stale snapshot cannot overwrite a newer one.
@@ -284,4 +286,11 @@ def export(storage, sources, directory):
         atomic_write(directory / 'agent-index.json',
                      agent_index(rows, notices, index, generated_at, base_url=base, mcp_enabled=enabled))
         atomic_write(directory / 'llms.txt', llms_txt(base, mcp_enabled=enabled))
+        active_catalog = catalog if catalog is not None else load_catalog()
+        comp_rows = storage.competition_notice_snapshot(db, days=365, private_sources=private_sources)
+        comp_states = storage.competition_states(db)
+        comp_payload = build_competitions_payload(active_catalog, comp_rows, comp_states, generated_at=generated_at)
+        atomic_write(directory / 'competitions.json',
+                     json.dumps(comp_payload, ensure_ascii=False, separators=(',', ':')).encode())
+        atomic_write(directory / 'competitions.ics', competitions_calendar(comp_payload))
         atomic_write(directory / 'metadata.json', json.dumps({'generated_at': generated_at}).encode())

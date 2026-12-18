@@ -36,6 +36,15 @@ class Settings:
         self.feishu_identity = os.getenv('FEISHU_IDENTITY') or 'user'
         if self.feishu_identity not in ('user', 'bot'):
             raise ValueError('FEISHU_IDENTITY 必须为 user 或 bot')
+        self.competition_fetch_hours = max(0, int(os.getenv('COMPETITION_FETCH_HOURS', '6')))
+        self.competition_feed_url = (os.getenv('COMPETITION_FEED_URL') or '').strip() or None
+        self.competition_ai_base_url = (os.getenv('COMPETITION_AI_BASE_URL') or '').strip() or None
+        self.competition_ai_api_key = (os.getenv('COMPETITION_AI_API_KEY') or '').strip() or None
+        self.competition_ai_model = (os.getenv('COMPETITION_AI_MODEL') or '').strip() or None
+        self.competition_ai_batch = max(0, int(os.getenv('COMPETITION_AI_BATCH', '15')))
+        self.competition_proxy = (os.getenv('COMPETITION_PROXY') or '').strip() or None
+        self.clist_username = (os.getenv('CLIST_USERNAME') or '').strip() or None
+        self.clist_api_key = (os.getenv('CLIST_API_KEY') or '').strip() or None
         digest_times = {time.fromisoformat(value.strip()) for value in
                         os.getenv("DIGEST_TIMES", "08:30,18:30").split(",") if value.strip()}
         if min(self.fetch_minutes, self.keepalive_seconds) < 1 or any(

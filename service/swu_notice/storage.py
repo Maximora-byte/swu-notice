@@ -43,6 +43,21 @@ CREATE TABLE IF NOT EXISTS source_state (
 );
 CREATE TABLE IF NOT EXISTS alert_cooldown (alert_key TEXT PRIMARY KEY, last_sent_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS digest_slots (slot TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS competition_state (
+    competition_id TEXT PRIMARY KEY,
+    content_hash TEXT,
+    registration_deadline TEXT,
+    competition_date TEXT,
+    season_label TEXT,
+    source_url TEXT,
+    summary_note TEXT,
+    confidence TEXT NOT NULL DEFAULT 'catalog_fallback',
+    fetched_at TEXT,
+    last_ok_at TEXT,
+    last_error TEXT,
+    fail_count INTEGER NOT NULL DEFAULT 0,
+    initialized INTEGER NOT NULL DEFAULT 0
+);
 """
 
 UPSERT_NOTICE = """
@@ -134,6 +149,9 @@ class Storage:
                     db.execute(f'ALTER TABLE notices ADD COLUMN {name} TEXT')
             if 'last_cursor_ts' not in {row['name'] for row in db.execute('PRAGMA table_info(source_state)')}:
                 db.execute('ALTER TABLE source_state ADD COLUMN last_cursor_ts TEXT')
+            comp_cols = {row['name'] for row in db.execute('PRAGMA table_info(competition_state)')}
+            if comp_cols and 'initialized' not in comp_cols:
+                db.execute('ALTER TABLE competition_state ADD COLUMN initialized INTEGER NOT NULL DEFAULT 0')
 
     @contextmanager
     def connect(self, write=False):
@@ -249,6 +267,103 @@ class Storage:
         sources = {row['source_id']: row['last_ok_at'] for row in db.execute("SELECT * FROM source_state")}
         return rows, sources
 
+    def competition_notice_snapshot(self, db, days=365, limit=5000, *, private_sources=()):
+        """Return recent public and campus_only notices for competition matching, excluding private sources."""
+        cutoff = (now().date() - timedelta(days=days - 1)).isoformat()
+        excluded = ','.join('?' for _ in private_sources)
+        private_clause = f"AND source_id NOT IN ({excluded})" if private_sources else ""
+        return [dict(row) for row in db.execute(f"""
+            SELECT * FROM notices WHERE is_notice = 1 AND visibility IN ('public', 'campus_only')
+            AND source_type NOT IN ({PRIVATE_IM_SQL}) AND url NOT LIKE ? AND url NOT LIKE ?
+            {private_clause}
+            AND coalesce(published_at, substr(fetched_at, 1, 10)) >= ?
+            ORDER BY (published_at IS NULL) ASC, coalesce(published_at, substr(fetched_at, 1, 10)) DESC, id LIMIT ?
+        """, (*PRIVATE_IM_TYPES, *(prefix + '%' for prefix in PRIVATE_IM_PREFIXES), *private_sources, cutoff, limit))]
+
+    def competition_states(self, db=None):
+        """Return all persisted competition schedule states keyed by competition_id."""
+        if db is not None:
+            return {row['competition_id']: dict(row) for row in db.execute("SELECT * FROM competition_state")}
+        with self.connect() as conn:
+            return {row['competition_id']: dict(row) for row in conn.execute("SELECT * FROM competition_state")}
+
+    def upsert_competition_state(
+        self,
+        competition_id,
+        *,
+        content_hash=None,
+        registration_deadline=None,
+        competition_date=None,
+        season_label=None,
+        source_url=None,
+        summary_note=None,
+        confidence='catalog_fallback',
+        fetched_at=None,
+        last_ok_at=None,
+        last_error=None,
+        initialized=None,
+        record_baseline_mail=False,
+        db=None,
+    ):
+        """Upsert competition schedule state, preserving last known good dates on errors."""
+        stamp = fetched_at or now().isoformat(timespec='seconds')
+
+        def _apply(conn):
+            existing = conn.execute(
+                "SELECT * FROM competition_state WHERE competition_id = ?",
+                (competition_id,),
+            ).fetchone()
+            if last_error is not None:
+                conn.execute("""
+                    INSERT INTO competition_state (competition_id, fetched_at, last_error, fail_count)
+                    VALUES (?, ?, ?, 1)
+                    ON CONFLICT(competition_id) DO UPDATE SET
+                        fetched_at = excluded.fetched_at,
+                        last_error = excluded.last_error,
+                        fail_count = competition_state.fail_count + 1
+                """, (competition_id, stamp, str(last_error)[:500]))
+                return
+            was_initialized = bool(existing and existing['initialized'])
+            next_initialized = int(bool(initialized)) if initialized is not None else 1
+            ok_stamp = last_ok_at or stamp
+            conn.execute("""
+                INSERT INTO competition_state (
+                    competition_id, content_hash, registration_deadline, competition_date,
+                    season_label, source_url, summary_note, confidence,
+                    fetched_at, last_ok_at, last_error, fail_count, initialized
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?)
+                ON CONFLICT(competition_id) DO UPDATE SET
+                    content_hash = excluded.content_hash,
+                    registration_deadline = excluded.registration_deadline,
+                    competition_date = excluded.competition_date,
+                    season_label = excluded.season_label,
+                    source_url = excluded.source_url,
+                    summary_note = excluded.summary_note,
+                    confidence = excluded.confidence,
+                    fetched_at = excluded.fetched_at,
+                    last_ok_at = excluded.last_ok_at,
+                    last_error = NULL,
+                    fail_count = 0,
+                    initialized = max(competition_state.initialized, excluded.initialized)
+            """, (
+                competition_id, content_hash, registration_deadline, competition_date,
+                season_label, source_url, summary_note, confidence or 'catalog_fallback',
+                stamp, ok_stamp, next_initialized,
+            ))
+            if record_baseline_mail and not was_initialized and next_initialized == 1 and registration_deadline:
+                created = now().isoformat(timespec='microseconds')
+                for prefix in ('comp-new', 'comp-digest'):
+                    conn.execute("""
+                        INSERT OR IGNORE INTO mail_log (kind, dedupe_key, subject, status, error, created_at)
+                        VALUES ('competition', ?, 'baseline', 'baseline', NULL, ?)
+                    """, (f'{prefix}:{competition_id}:{registration_deadline}', created))
+
+        if db is not None:
+            _apply(db)
+            return
+        with self.connect(write=True) as conn:
+            _apply(conn)
+
     def pending_ai_summaries(self, limit=100, days=30):
         """Return recent public notices lacking an AI-generated summary, prioritizing upcoming deadlines."""
         if limit <= 0:
@@ -306,11 +421,12 @@ class Storage:
                 event_date, audience_profile, notice_id,
             ))
 
-    def reclassify_public_rows(self, classifier):
+    def reclassify_public_rows(self, classifier, source_configs=None):
         """Reclassify non-AI public notices using classifier(record, source) in one write transaction."""
         category_counts = {}
         kind_counts = {}
         updates = []
+        source_configs = source_configs or {}
         with self.connect(write=True) as db:
             rows = db.execute("""
                 SELECT id, source_id, source_name, source_type, college, title, published_at,
@@ -320,6 +436,7 @@ class Storage:
             """).fetchall()
             for row in rows:
                 source = {
+                    **source_configs.get(row['source_id'], {}),
                     'id': row['source_id'],
                     'name': row['source_name'],
                     'type': row['source_type'],

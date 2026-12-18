@@ -95,7 +95,12 @@ sources:
   - {<<: *college, id: college-pharmacy, name: 药学院 / 中医药学院, college: 药学院 / 中医药学院, url: 'https://pharmacy.swu.edu.cn/'}
   - {<<: *college, id: college-biosci, name: 前沿交叉学科研究院, college: 前沿交叉学科研究院, url: 'https://biosci.swu.edu.cn/'}
   - {<<: *college, id: college-mri, name: 医学研究院, college: 医学研究院, url: 'https://mri.swu.edu.cn/'}
-  - {<<: *college, id: college-ylpsy, name: 袁隆平书院, college: 袁隆平书院, url: 'https://ylpsy.swu.edu.cn/'}
+  - id: college-ylpsy
+    name: 袁隆平书院（创新创业学院）
+    college: 袁隆平书院
+    url: https://ylpsy.swu.edu.cn/
+    school_scope_title_pattern: "西南大学|全校|创新创业|大创|中国国际大学生创新大赛|挑战杯|竞赛|众创空间"
+    <<: *college
   - {<<: *college, id: college-westa, name: 西塔学院, college: 西塔学院, url: 'https://westa.swu.edu.cn/'}
 
   # Set list_url and selectors for the authenticated notice list before enabling.

@@ -14,13 +14,85 @@ import { createRemoteMcpHttpServer } from '../src/http-server.ts';
 async function fixture(t) {
   const publicDir = await mkdtemp(tmpdir() + '/swu-http-');
   t.after(() => rm(publicDir, { recursive: true }));
+  const generated_at = '2026-12-01T01:00:00Z';
   const notices = [
     { title: '校内', id: '1', visibility: 'campus_only', source_type: 'campus', summary: 'secret' },
   ];
+  const competitions = {
+    schema_version: 1,
+    generated_at,
+    disclaimer: '非官方学科竞赛索引，请以学校、学院及赛事官网为准。',
+    stats: {
+      total_catalog: 1,
+      open_or_upcoming: 1,
+      with_swu_notice: 1,
+      upcoming_deadlines_30d: 1,
+      campus_extras: 1,
+    },
+    tracks: [{ id: 'algorithm', label: '算法与程序设计' }],
+    tags: [{ id: 'cis-ref', label: '计信/软件学院参考' }],
+    competitions: [
+      {
+        id: 'icpc',
+        name: 'ACM-ICPC 国际大学生程序设计竞赛',
+        short_name: 'ICPC',
+        aliases: ['ACM-ICPC'],
+        track: 'algorithm',
+        organizer: 'ICPC Foundation',
+        official_url: 'https://icpc.global/',
+        tags: ['cis-ref'],
+        audiences: ['undergrad'],
+        colleges: ['计算机与信息科学学院 / 软件学院'],
+        team_size: '3人组队',
+        typical_months: [9, 10, 11],
+        summary: '国际权威算法竞赛。',
+        status: 'open',
+        registration_deadline: '2026-12-20',
+        competition_date: '2026-12-28',
+        season_label: '2026 赛季',
+        source_url: 'https://icpc.global/',
+        summary_note: null,
+        swu_deadline: '2026-12-15',
+        swu_event_date: null,
+        effective_deadline: '2026-12-15',
+        confidence: 'swu_official',
+        official_checked_at: generated_at,
+        swu_notices: [
+          {
+            id: 'swu-r1',
+            title: '关于组织 ICPC 校内选拔的通知',
+            published_at: '2026-12-01',
+            source_name: '计信学院',
+            college: '计算机与信息科学学院',
+            url: 'https://swu.edu.cn/a.jsp?token=secret&wbnewsid=7',
+            campus_only: true,
+            summary: 'secret',
+            deadline: '2026-12-12',
+          },
+        ],
+      },
+    ],
+    campus_extras: [
+      {
+        id: 'extra-1',
+        title: '西南大学经管杯竞赛通知',
+        published_at: '2026-12-01',
+        source_name: '经济管理学院',
+        college: '经济管理学院',
+        deadline: '2026-12-18',
+        event_date: null,
+        summary: '校内经管类学科竞赛。',
+        notice_kind: 'upcoming',
+        url: 'https://www.swu.edu.cn/info/1001/2002.htm',
+        campus_only: false,
+      },
+    ],
+  };
   for (const [name, value] of Object.entries({
-    metadata: { generated_at: '2026-12-01T01:00:00Z' },
+    metadata: { generated_at },
     notices,
     sources: [],
+    competitions,
   }))
     await writeFile(publicDir + '/' + name + '.json', JSON.stringify(value));
   return publicDir;
@@ -39,21 +111,41 @@ test('MCP transport, resources, bounded requests, sanitized errors', async (t) =
   const client = new Client({ name: 'test', version: '1' });
   await client.connect(new StreamableHTTPClientTransport(new URL(base + '/mcp')));
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 5);
-  assert.equal((await client.listResources()).resources.length, 2);
+  assert.equal(tools.length, 6);
+  assert.equal((await client.listResources()).resources.length, 3);
   for (const name of [
     'search_notices',
     'get_notice',
     'watch_notices',
     'list_upcoming_deadlines',
     'list_sources',
+    'list_competitions',
   ]) {
-    assert.equal(tools.find((tool) => tool.name === name).annotations.readOnlyHint, true);
+    const tool = tools.find((item) => item.name === name);
+    assert.equal(tool.annotations.readOnlyHint, true);
+    assert.equal(tool.annotations.destructiveHint, false);
+    assert.equal(tool.annotations.idempotentHint, true);
+    assert.equal(tool.annotations.openWorldHint, false);
     const result = await client.callTool({ name, arguments: name === 'get_notice' ? { id: '1' } : {} });
     assert.ok(result.structuredContent.generated_at);
     assert.ok(!JSON.stringify(result).includes('secret'));
     if (name === 'get_notice') assert.ok(result.structuredContent.item.campus_only_note);
+    if (name === 'list_competitions') {
+      assert.equal(result.structuredContent.total, 1);
+      assert.equal(result.structuredContent.campus_extras.length, 1);
+      const linked = result.structuredContent.items[0].swu_notices[0];
+      assert.equal(linked.campus_only, true);
+      assert.ok(linked.campus_only_note);
+      assert.ok(!('summary' in linked));
+      assert.ok(!('deadline' in linked));
+      assert.equal(linked.url, 'https://swu.edu.cn/a.jsp?wbnewsid=7');
+    }
   }
+  const compResource = await client.readResource({ uri: 'swu-notice://competitions' });
+  const compPayload = JSON.parse(compResource.contents[0].text);
+  assert.equal(compPayload.total, 1);
+  assert.ok(!JSON.stringify(compPayload).includes('secret'));
+  assert.ok(compPayload.items[0].swu_notices[0].campus_only_note);
   const extra = await fetch(base + '/mcp', {
     method: 'POST',
     body: JSON.stringify({
@@ -108,4 +200,12 @@ test('standalone ESM files outside the package', async (t) => {
     '--json',
   ]);
   assert.deepEqual(JSON.parse(output).sources, []);
+  const compOutput = execFileSync(process.execPath, [
+    host + '/app/cli.mjs',
+    'competitions',
+    '--public-dir',
+    dir,
+    '--json',
+  ]);
+  assert.equal(JSON.parse(compOutput).total, 1);
 });

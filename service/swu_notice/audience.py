@@ -28,6 +28,7 @@ PRESENTER_DETAIL = re.compile(r'(?:主讲人|报告人|分享嘉宾)\s*[:：为]
 INELIGIBLE = re.compile(r'不得报名|不可报名|不能报名|不得参加|不接受|不接收|不面向|不对[^。]*开放|谢绝')
 COLLEGE_AUDIENCE = r'本(?:学院|院|系)(?:的)?(?:师生|教职工|学生|本科生|研究生|硕士|博士|20\d{2}级)'
 COLLEGE_ONLY = re.compile(r'(?:仅限|只限|限于|仅面向|仅接受|限|仅|只)\s*' + COLLEGE_AUDIENCE)
+COLLEGE_MEMBERS_ONLY = re.compile(r'(?:仅限|只限|限于|仅面向)本(?:院|学院|系)(?:的)?')
 OTHER_COLLEGE = r'(?:非本(?:学院|院|系)|本(?:学院|院|系)(?:外|以外)|外学院|外院|外系|其他学院|其他院系)'
 COLLEGE_EXCLUSION = re.compile(
     OTHER_COLLEGE + r'[^。！？；;\n]{0,20}(?:不(?:得|能|可)(?:报名|参加|申请)|不符合|不(?:接受|接收))'
@@ -91,6 +92,32 @@ def _enrollment_years(text):
     return sorted(years)
 
 
+def matches_school_scope_title(title, text, source):
+    """Return True if a college source's school-wide title pattern matches without college-only exclusions."""
+    if not isinstance(source, dict) or source.get('type') != 'college':
+        return False
+    pattern = (source.get('school_scope_title_pattern') or '').strip()
+    if not pattern:
+        return False
+    norm_title = normalize('NFKC', title or '')
+    norm_text = normalize('NFKC', text or '')
+    try:
+        if not re.search(pattern, norm_title):
+            return False
+    except re.error:
+        return False
+    if COLLEGE_ONLY.search(norm_text) or COLLEGE_EXCLUSION.search(norm_text) or COLLEGE_MEMBERS_ONLY.search(norm_text):
+        return False
+    college = (source.get('college') or '').strip()
+    if college:
+        college_internal = re.compile(
+            rf'(?:仅限|只限|限于|仅面向)\s*{re.escape(college)}|{re.escape(college)}内部'
+        )
+        if college_internal.search(norm_text):
+            return False
+    return True
+
+
 def extract_audience_profile(title, body, source, assessment=None):
     """Extract scope and allow model suggestions only when supported by eligibility text."""
     title = normalize('NFKC', title or '')
@@ -135,6 +162,8 @@ def extract_audience_profile(title, body, source, assessment=None):
         scope = 'college'
     elif RESTRICTION.search(audience_text):
         scope = 'restricted'
+    elif matches_school_scope_title(title, text, source):
+        scope = 'school'
     elif source.get('type') in ('college', 'school'):
         scope = source['type']
     elif proposed and proposed['scope'] == 'restricted' and relevant and (roles or grades or campuses):

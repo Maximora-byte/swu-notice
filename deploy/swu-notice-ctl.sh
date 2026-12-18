@@ -188,6 +188,16 @@ try:
             preview = ", ".join(f"{r[0]}(失败{r[1]}次)" for r in err_rows[:5])
             suffix = " ..." if len(err_rows) > 5 else ""
             print(f"  - 异常来源: {preview}{suffix}")
+
+    if "competition_state" in tables:
+        comp_total = conn.execute("SELECT COUNT(*) FROM competition_state").fetchone()[0]
+        comp_ok = conn.execute(
+            "SELECT COUNT(*) FROM competition_state WHERE last_error IS NULL AND last_ok_at IS NOT NULL"
+        ).fetchone()[0]
+        comp_err = conn.execute(
+            "SELECT COUNT(*) FROM competition_state WHERE last_error IS NOT NULL"
+        ).fetchone()[0]
+        print(f"竞赛日程状态: 已记录 {comp_total} 项 (正常 {comp_ok} / 异常 {comp_err})")
 finally:
     conn.close()
 PY
@@ -198,7 +208,7 @@ print_env_status() {
   py="$(python_bin)"
   if [[ ! -f "${ENV_FILE}" ]]; then
     echo "配置状态 (${ENV_FILE} 不存在):"
-    for key in OPENAI_API_KEY SMTP_USER SMTP_PASSWORD MAIL_TO WEMPRSS_BASE_URL DWS_ENABLED FEISHU_ENABLED; do
+    for key in OPENAI_API_KEY COMPETITION_FEED_URL COMPETITION_AI_API_KEY SMTP_USER SMTP_PASSWORD MAIL_TO WEMPRSS_BASE_URL DWS_ENABLED FEISHU_ENABLED; do
       echo "  - ${key}: [未配置]"
     done
     return 0
@@ -239,6 +249,8 @@ def bool_state(k):
 
 print(f"配置状态 ({env_path}):")
 print(f"  - OPENAI_API_KEY: {flag_state('OPENAI_API_KEY')}")
+print(f"  - COMPETITION_FEED_URL: {flag_state('COMPETITION_FEED_URL')}")
+print(f"  - COMPETITION_AI_API_KEY: {flag_state('COMPETITION_AI_API_KEY')}")
 print(f"  - SMTP_USER: {flag_state('SMTP_USER')}")
 print(f"  - SMTP_PASSWORD: {flag_state('SMTP_PASSWORD')}")
 print(f"  - MAIL_TO: {flag_state('MAIL_TO')}")
@@ -733,6 +745,57 @@ cmd_run() {
   return "${rc}"
 }
 
+sync_competitions_config() {
+  local src="${APP_DIR}/config/competitions.yaml"
+  local dst="${CONFIG_DIR}/competitions.yaml"
+  if [[ ! -f "${dst}" && -f "${src}" ]]; then
+    install -d -m 0755 "${CONFIG_DIR}"
+    install -m 0644 "${src}" "${dst}"
+  fi
+}
+
+cmd_sync_competitions() {
+  require_root
+  local with_mail="0"
+  local -a extra_args=()
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --mail)
+        with_mail="1"
+        ;;
+      --no-mail)
+        with_mail="0"
+        ;;
+      --export-feed|--seed-feed)
+        if [[ $# -lt 2 ]]; then
+          echo "错误: 参数 $1 需要提供文件路径。" >&2
+          exit 1
+        fi
+        extra_args+=("$1" "$2")
+        shift
+        ;;
+      *)
+        echo "错误: 未知参数 $1（sync-competitions 仅支持 --mail / --no-mail / --export-feed / --seed-feed）" >&2
+        exit 1
+        ;;
+    esac
+    shift
+  done
+
+  sync_competitions_config
+
+  local rc=0
+  if [[ "${with_mail}" == "1" ]]; then
+    run_py_module sync-competitions ${extra_args[@]+"${extra_args[@]}"} || rc=$?
+  else
+    run_py_module sync-competitions --no-mail ${extra_args[@]+"${extra_args[@]}"} || rc=$?
+  fi
+
+  echo ""
+  print_db_summary
+  return "${rc}"
+}
+
 cmd_backfill() {
   local limit="${1:-100}"
   local days="${2:-30}"
@@ -830,6 +893,8 @@ cmd_help() {
   status               查看服务、Docker/we-mp-rss、配置状态与数据库统计（默认）
   setup                交互式配置 OpenAI、SMTP、we-mp-rss、钉钉与飞书授权
   run [--mail]         执行一次抓取与导出（默认 --no-mail，传入 --mail 发送提醒邮件）
+  sync-competitions [--mail]
+                       同步权威学科竞赛日程并重新导出 competitions.json/.ics（默认 --no-mail）
   backfill [LIMIT] [DAYS]
                        回填公开通知 AI 摘要（默认 LIMIT=100, DAYS=30；不触碰校内通知）
   repair-titles        修复历史截断或异常的通知标题
@@ -856,6 +921,9 @@ main() {
       ;;
     run)
       cmd_run "$@"
+      ;;
+    sync-competitions)
+      cmd_sync_competitions "$@"
       ;;
     backfill)
       cmd_backfill "$@"

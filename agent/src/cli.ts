@@ -4,17 +4,19 @@ import { parseArgs } from 'node:util';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { createPublicDirSource, createRemoteSource } from './source.ts';
-import { schemas, query } from './query.ts';
+import { competitionsSchema, listCompetitions, schemas, query } from './query.ts';
 
 export async function runCli([command, ...args]: string[]) {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
+    allowNegative: true,
     options: {
       host: { type: 'string' },
       port: { type: 'string' },
       'public-dir': { type: 'string' },
       'base-url': { type: 'string' },
+      profile: { type: 'string' },
       ...Object.fromEntries(
         [
           'role',
@@ -27,6 +29,7 @@ export async function runCli([command, ...args]: string[]) {
           'limit',
           'offset',
           'urgent-within-days',
+          'upcoming-days',
           'visibility',
           'min-match',
           'source-type',
@@ -37,11 +40,16 @@ export async function runCli([command, ...args]: string[]) {
           'schedule-type',
           'since',
           'id',
+          'track',
+          'tag',
+          'status',
         ].map((key) => [key, { type: 'string' as const }]),
       ),
       json: { type: 'boolean' },
       'has-deadline': { type: 'boolean' },
       'ai-only': { type: 'boolean' },
+      'has-swu-notice': { type: 'boolean' },
+      'include-campus-extras': { type: 'boolean' },
       topic: { type: 'string', multiple: true },
       'seen-ids': { type: 'string', multiple: true },
     },
@@ -61,27 +69,41 @@ export async function runCli([command, ...args]: string[]) {
       host: values.host,
       port: Number(values.port ?? 8765),
     }).start();
-  if (!Object.hasOwn(schemas, command)) throw Error('Unknown command');
+  if (command !== 'competitions' && !Object.hasOwn(schemas, command)) throw Error('Unknown command');
   const params: Record<string, unknown> = {};
   const profile: Record<string, unknown> = {};
+  if (typeof values.profile === 'string') {
+    const parsed = JSON.parse(values.profile);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw Error('Invalid profile');
+    Object.assign(profile, parsed);
+  }
   for (const [key, value] of Object.entries(values)) {
-    if (['json', 'base-url', 'public-dir'].includes(key)) continue;
+    if (['json', 'base-url', 'public-dir', 'profile'].includes(key)) continue;
     if (['role', 'grade', 'campus', 'topic', 'profile-college'].includes(key))
       profile[key === 'topic' ? 'topics' : key === 'profile-college' ? 'college' : key] = value;
     else if (key === 'seen-ids') params.seen_ids = (value as string[]).flatMap((s) => s.split(','));
     else
-      params[key.replaceAll('-', '_')] = ['days', 'limit', 'offset', 'urgent-within-days'].includes(key)
+      params[key.replaceAll('-', '_')] = [
+        'days',
+        'limit',
+        'offset',
+        'urgent-within-days',
+        'upcoming-days',
+      ].includes(key)
         ? Number(value)
         : value;
   }
   if (command === 'get' && positionals.length) params.id = positionals.shift();
   if (positionals.length) throw Error('Unexpected argument');
-  if (command === 'watch' && params.college) {
+  if ((command === 'watch' || command === 'competitions') && params.college) {
     if (!profile.college) profile.college = params.college;
     delete params.college;
   }
   if (Object.keys(profile).length) params.profile = profile;
-  const result = query(await source.load(), command as keyof typeof schemas, params);
+  const result =
+    command === 'competitions'
+      ? listCompetitions(await source.loadCompetitions(), competitionsSchema.parse(params))
+      : query(await source.load(), command as keyof typeof schemas, params);
   console.log(JSON.stringify(result, null, values.json ? undefined : 2));
 }
 

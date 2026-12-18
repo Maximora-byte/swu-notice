@@ -30,7 +30,7 @@ server {
         proxy_pass http://127.0.0.1:8765/mcp;
     }
 
-    location ~ ^/data/(?<notice_export>agent-index\.json|notices\.json|sources\.json|metadata\.json|rss\.xml|ddl\.ics)$ {
+    location ~ ^/data/(?<notice_export>agent-index\.json|notices\.json|sources\.json|competitions\.json|metadata\.json|rss\.xml|ddl\.ics|competitions\.ics)$ {
         alias /srv/swu-notice/public/$notice_export;
         types {
             application/json json;

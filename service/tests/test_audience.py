@@ -120,6 +120,37 @@ class AudienceProfileTest(unittest.TestCase):
                 profile = extract_audience_profile('招聘通知', f'对象：{text}硕士研究生', COLLEGE)
                 self.assertEqual(expected, profile['grades'])
 
+    def test_college_source_school_scope_title_pattern_and_exclusions(self):
+        ylpsy = {
+            'id': 'college-ylpsy',
+            'name': '袁隆平书院（创新创业学院）',
+            'type': 'college',
+            'college': '袁隆平书院',
+            'school_scope_title_pattern': '西南大学|全校|创新创业|大创|中国国际大学生创新大赛|挑战杯|竞赛|众创空间',
+        }
+        open_profile = extract_audience_profile(
+            '关于开展2026年西南大学大学生创新创业训练计划项目申报的通知',
+            '请各学院组织本科生按时提交立项申请。',
+            ylpsy,
+        )
+        self.assertEqual('school', open_profile['scope'])
+        self.assertEqual(['undergrad'], open_profile['roles'])
+
+        # Unmatched regular college notice stays college-scoped.
+        regular = extract_audience_profile('袁隆平书院关于2026年秋季班主任选聘的通知', '请按要求报名。', ylpsy)
+        self.assertEqual('college', regular['scope'])
+
+        # Explicit college-only exclusions override school_scope_title_pattern.
+        for body in (
+            '仅限本院学生报名参加。',
+            '面向袁隆平书院内部学生开展选拔。',
+            '外院学生不得报名本次创新创业培训。',
+            '仅限本院团队申报。',
+        ):
+            with self.subTest(body=body):
+                restricted = extract_audience_profile('中国国际大学生创新大赛校内培训通知', body, ylpsy)
+                self.assertNotEqual('school', restricted['scope'])
+
 
 if __name__ == '__main__':
     unittest.main()

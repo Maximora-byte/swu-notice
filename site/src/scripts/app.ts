@@ -50,7 +50,8 @@ type FilterMask = {
   skipRelated?: boolean;
 };
 
-type CalendarEvent = {
+type NoticeCalendarEvent = {
+  kind: 'notice';
   notice: PublicNotice;
   track: CalendarTrack;
   ts: number;
@@ -60,6 +61,25 @@ type CalendarEvent = {
   dateOnly: boolean;
   sortMinutes: number;
 };
+
+type CompetitionOverlayEvent = {
+  kind: 'competition';
+  title: string;
+  shortTitle: string;
+  badgeLabel: string;
+  organizer?: string;
+  summary?: string;
+  url: string;
+  track: CalendarTrack;
+  ts: number;
+  dateKey: string;
+  monthKey: string;
+  timeText: string;
+  dateOnly: boolean;
+  sortMinutes: number;
+};
+
+type CalendarEvent = NoticeCalendarEvent | CompetitionOverlayEvent;
 
 const cisCollege = '计算机与信息科学学院 / 软件学院';
 const pageSize = 40;
@@ -167,6 +187,10 @@ const calMonthSummary = document.querySelector<HTMLSpanElement>('#cal-month-summ
 const calGrid = document.querySelector<HTMLDivElement>('#cal-grid')!;
 const calDayDetail = document.querySelector<HTMLElement>('#calendar-day-detail')!;
 const calMonthList = document.querySelector<HTMLElement>('#calendar-month-list')!;
+const calCompOverlayBtn = document.querySelector<HTMLButtonElement>('#cal-comp-overlay-btn')!;
+const calCompOverlayLabel = document.querySelector<HTMLSpanElement>('#cal-comp-overlay-label')!;
+const calCompOverlayCount = document.querySelector<HTMLSpanElement>('#cal-comp-overlay-count')!;
+const calLegendComp = document.querySelector<HTMLElement>('#cal-legend-comp')!;
 
 const themeButton = document.querySelector<HTMLButtonElement>('#theme-button')!;
 const moonIcon = themeButton.querySelector<HTMLElement>('[data-theme-icon="moon"]')!;
@@ -203,6 +227,10 @@ let viewMode: ViewMode = 'list';
 let calendarMonth = getShanghaiParts(Date.now()).ym;
 let selectedCalDate = '';
 let ddlStripExpanded = false;
+let compOverlayEnabled = false;
+let compOverlayLoading = false;
+let compOverlayLoaded = false;
+let compOverlayEvents: CompetitionOverlayEvent[] = [];
 
 let displayed = 0;
 let loading = true;
@@ -304,7 +332,7 @@ async function loadRecords(name: 'notices' | 'sources') {
   }
 }
 
-function extractCalendarEvent(notice: PublicNotice, track: CalendarTrack): CalendarEvent | undefined {
+function extractCalendarEvent(notice: PublicNotice, track: CalendarTrack): NoticeCalendarEvent | undefined {
   const value = track === 'deadline' ? notice.deadline : notice.event_date;
   if (!value || notice.notice_kind === 'report') return undefined;
   const ts = track === 'deadline' ? deadlineTime(value) : eventTime(value);
@@ -319,6 +347,7 @@ function extractCalendarEvent(notice: PublicNotice, track: CalendarTrack): Calen
       ? Number(timeText.slice(0, 2)) * 60 + Number(timeText.slice(3, 5))
       : track === 'deadline' ? 24 * 60 : 0;
     return {
+      kind: 'notice',
       notice,
       track,
       ts,
@@ -330,6 +359,7 @@ function extractCalendarEvent(notice: PublicNotice, track: CalendarTrack): Calen
     };
   }
   return {
+    kind: 'notice',
     notice,
     track,
     ts,
@@ -1201,6 +1231,153 @@ function defaultSelectedDateForMonth(ym: string, eventDates: string[], todayYmd:
   return todayYmd.startsWith(ym + '-') ? todayYmd : `${ym}-01`;
 }
 
+function createCompetitionOverlayNotice(ev: CompetitionOverlayEvent, now: number): HTMLLIElement {
+  const item = document.createElement('li');
+  item.className = 'notice is-competition-overlay';
+
+  const dateCard = createDateCard(ev.dateKey);
+  const body = document.createElement('div');
+  body.className = 'notice-body';
+
+  const title = document.createElement('h3');
+  title.className = 'notice-title';
+  const link = document.createElement('a');
+  link.href = ev.url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = ev.title;
+  const arrow = document.createElement('span');
+  arrow.className = 'ext-arrow';
+  arrow.setAttribute('aria-hidden', 'true');
+  arrow.textContent = '↗';
+  link.append(' ', arrow);
+  title.append(link);
+  body.append(title);
+
+  if (ev.summary) {
+    const summary = document.createElement('p');
+    summary.className = 'notice-summary';
+    summary.textContent = ev.summary;
+    body.append(summary);
+  }
+
+  const meta = document.createElement('div');
+  meta.className = 'notice-meta';
+  meta.append(noticeTag('学科竞赛', 'comp-cal-badge'));
+
+  if (ev.track === 'deadline') {
+    const rawDeadline = ev.timeText ? `${ev.dateKey} ${ev.timeText}` : ev.dateKey;
+    const info = formatCountdown(rawDeadline, now);
+    const dlTag = noticeTag(`${ev.badgeLabel} ${rawDeadline} · ${info.countdown}`, 'notice-deadline');
+    dlTag.classList.toggle('deadline-urgent', info.urgent);
+    dlTag.classList.toggle('deadline-expired', info.expired);
+    meta.append(dlTag);
+  } else {
+    const rawDate = ev.timeText ? `${ev.dateKey} ${ev.timeText}` : ev.dateKey;
+    meta.append(noticeTag(`${ev.badgeLabel} ${rawDate}`, 'notice-activity'));
+  }
+
+  if (ev.organizer) {
+    meta.append(noticeTag(ev.organizer));
+  }
+
+  const hubLink = document.createElement('a');
+  hubLink.className = 'comp-overlay-hub-link';
+  hubLink.href = '/competitions/';
+  hubLink.textContent = '在学科竞赛页查看 →';
+  meta.append(hubLink);
+
+  body.append(meta);
+  item.append(dateCard, body);
+  return item;
+}
+
+async function fetchCompetitionOverlayJson(): Promise<unknown> {
+  const fetchOne = async (url: string) => {
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) throw new Error('Cannot load competitions');
+    return response.json();
+  };
+  try {
+    return await fetchOne('/data/competitions.json');
+  } catch (error) {
+    const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+    if (!isLocal && !import.meta.env.DEV) throw error;
+    return fetchOne('/data/competitions.sample.json');
+  }
+}
+
+async function enableCompetitionOverlay() {
+  if (compOverlayLoading) return;
+  if (compOverlayLoaded) {
+    compOverlayEnabled = true;
+    updateCompetitionOverlayUi();
+    applyFilters();
+    return;
+  }
+  compOverlayLoading = true;
+  calCompOverlayBtn.disabled = true;
+  calCompOverlayLabel.textContent = '加载竞赛中…';
+  try {
+    const [raw, mod] = await Promise.all([
+      fetchCompetitionOverlayJson(),
+      import('./competitions'),
+    ]);
+    const parsed = mod.parseCompetitionsPayload(raw);
+    const extracted = mod.extractCompetitionCalendarEvents(parsed.competitions, [], 'all');
+    compOverlayEvents = extracted
+      .map((ev): CompetitionOverlayEvent | undefined => {
+        const safeUrl = officialUrl(ev.url);
+        if (!safeUrl) return undefined;
+        return {
+          kind: 'competition',
+          title: ev.title,
+          shortTitle: ev.shortTitle,
+          badgeLabel: ev.badgeLabel,
+          organizer: ev.competition?.organizer,
+          summary: ev.competition?.summary_note || ev.competition?.summary,
+          url: safeUrl,
+          track: ev.track,
+          ts: ev.ts,
+          dateKey: ev.dateKey,
+          monthKey: ev.monthKey,
+          timeText: ev.timeText,
+          dateOnly: ev.dateOnly,
+          sortMinutes: ev.sortMinutes,
+        };
+      })
+      .filter((ev): ev is CompetitionOverlayEvent => ev !== undefined);
+    compOverlayLoaded = true;
+    compOverlayEnabled = true;
+  } catch {
+    compOverlayEnabled = false;
+    calCompOverlayBtn.title = '竞赛数据暂不可用，请稍后再试';
+  } finally {
+    compOverlayLoading = false;
+    calCompOverlayBtn.disabled = false;
+    calCompOverlayLabel.textContent = '叠加竞赛 DDL';
+    updateCompetitionOverlayUi();
+    applyFilters();
+  }
+}
+
+function updateCompetitionOverlayUi() {
+  calCompOverlayBtn.setAttribute('aria-pressed', String(compOverlayEnabled));
+  calLegendComp.hidden = !compOverlayEnabled;
+  if (compOverlayLoaded) {
+    const matchingCount = compOverlayEvents.filter((ev) => (
+      scheduleFilter === 'all' || ev.track === scheduleFilter
+    )).length;
+    calCompOverlayCount.textContent = String(matchingCount);
+    calCompOverlayCount.hidden = false;
+  } else {
+    calCompOverlayCount.hidden = true;
+  }
+}
+
 function getFilteredCalendarEvents(): CalendarEvent[] {
   const events: CalendarEvent[] = [];
   for (const notice of filtered) {
@@ -1209,6 +1386,12 @@ function getFilteredCalendarEvents(): CalendarEvent[] {
     const activity = extractCalendarEvent(notice, 'event');
     if (deadline && scheduleFilter !== 'event') events.push(deadline);
     if (activity && activity.dateKey !== deadline?.dateKey && scheduleFilter !== 'deadline') events.push(activity);
+  }
+  if (compOverlayEnabled) {
+    for (const ev of compOverlayEvents) {
+      if (scheduleFilter !== 'all' && ev.track !== scheduleFilter) continue;
+      events.push(ev);
+    }
   }
   return events;
 }
@@ -1295,7 +1478,9 @@ function renderCalendarGrid(
 
       if (dayEvents.length > 0) {
         let worstStatus: 'urgent' | 'upcoming' | 'expired' = 'expired';
-        const deadlines = dayEvents.filter((event) => event.track === 'deadline');
+        const deadlines = dayEvents.filter((event) => event.kind === 'notice' && event.track === 'deadline');
+        const activities = dayEvents.filter((event) => event.kind === 'notice' && event.track === 'event');
+        const hasComp = dayEvents.some((event) => event.kind === 'competition');
         for (const ev of deadlines) {
           const st = eventStatus(ev, now, todayYmd);
           if (st === 'urgent') {
@@ -1308,7 +1493,8 @@ function renderCalendarGrid(
         mobileMeta.className = 'cal-mobile-meta';
         const indicators = [
           ...(deadlines.length ? [worstStatus] : []),
-          ...(deadlines.length < dayEvents.length ? ['activity'] : []),
+          ...(activities.length ? ['activity'] : []),
+          ...(hasComp ? ['competition'] : []),
         ];
         for (const type of indicators) {
           const dot = document.createElement('span');
@@ -1333,25 +1519,38 @@ function renderCalendarGrid(
           const st = eventStatus(ev, now, todayYmd);
           const chip = document.createElement('button');
           chip.type = 'button';
-          const activity = ev.track === 'event';
-          chip.className = 'cal-event-chip is-' + (activity ? 'activity' : st);
-          chip.title = (activity ? '活动/面试 ' : '截止 ') + (ev.timeText ? ev.timeText + ' ' : '') + ev.notice.title;
-          if (activity) {
+          if (ev.kind === 'competition') {
+            chip.className = 'cal-event-chip is-competition';
+            chip.title = `学科竞赛 · ${ev.badgeLabel} ${ev.timeText ? ev.timeText + ' ' : ''}${ev.title}`;
             const label = document.createElement('span');
             label.className = 'cal-track-label';
-            label.textContent = '活动';
+            label.textContent = '竞赛';
             chip.append(label);
+            const titleSpan = document.createElement('span');
+            titleSpan.className = 'cal-chip-title';
+            titleSpan.textContent = ev.shortTitle;
+            chip.append(titleSpan);
+          } else {
+            const activity = ev.track === 'event';
+            chip.className = 'cal-event-chip is-' + (activity ? 'activity' : st);
+            chip.title = (activity ? '活动/面试 ' : '截止 ') + (ev.timeText ? ev.timeText + ' ' : '') + ev.notice.title;
+            if (activity) {
+              const label = document.createElement('span');
+              label.className = 'cal-track-label';
+              label.textContent = '活动';
+              chip.append(label);
+            }
+            if (ev.timeText) {
+              const timeSpan = document.createElement('span');
+              timeSpan.className = 'cal-chip-time';
+              timeSpan.textContent = ev.timeText;
+              chip.append(timeSpan);
+            }
+            const titleSpan = document.createElement('span');
+            titleSpan.className = 'cal-chip-title';
+            titleSpan.textContent = ev.notice.title;
+            chip.append(titleSpan);
           }
-          if (ev.timeText) {
-            const timeSpan = document.createElement('span');
-            timeSpan.className = 'cal-chip-time';
-            timeSpan.textContent = ev.timeText;
-            chip.append(timeSpan);
-          }
-          const titleSpan = document.createElement('span');
-          titleSpan.className = 'cal-chip-title';
-          titleSpan.textContent = ev.notice.title;
-          chip.append(titleSpan);
           chip.addEventListener('click', (event) => {
             event.stopPropagation();
             selectCalDay(ymd, { scrollToAgenda: true });
@@ -1433,7 +1632,12 @@ function renderCalendarDayDetail(selectedYmd: string, todayYmd: string, dayEvent
   const list = document.createElement('ul');
   list.className = 'notices cal-agenda-list';
   list.setAttribute('aria-label', `${label.text} 日程`);
-  list.append(...dayEvents.map((ev) => createNotice(ev.notice, Date.now(), ev.track)));
+  const now = Date.now();
+  list.append(...dayEvents.map((ev) => (
+    ev.kind === 'competition'
+      ? createCompetitionOverlayNotice(ev, now)
+      : createNotice(ev.notice, now, ev.track)
+  )));
   calDayDetail.replaceChildren(head, list);
 }
 
@@ -1522,40 +1726,70 @@ function renderCalendarMonthList(
 
     for (const ev of dayEvents) {
       const li = document.createElement('li');
-      li.className = 'cal-month-item';
+      li.className = ev.kind === 'competition' ? 'cal-month-item is-competition' : 'cal-month-item';
       const st = eventStatus(ev, now, todayYmd);
 
       const timeBadge = document.createElement('span');
-      const activity = ev.track === 'event';
-      timeBadge.className = 'cal-item-time is-' + (activity ? 'activity' : st);
-      timeBadge.textContent = (activity ? '活动 ' : '截止 ') + (ev.timeText || '当天');
-
       const main = document.createElement('div');
       main.className = 'cal-item-main';
 
-      const link = document.createElement('a');
-      link.className = 'cal-item-link';
-      link.href = ev.notice.url;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.textContent = ev.notice.title;
-      const arrow = document.createElement('span');
-      arrow.className = 'ext-arrow';
-      arrow.setAttribute('aria-hidden', 'true');
-      arrow.textContent = ' ↗';
-      link.append(arrow);
+      if (ev.kind === 'competition') {
+        timeBadge.className = 'cal-item-time is-competition';
+        timeBadge.textContent = `${ev.badgeLabel}${ev.timeText ? ' ' + ev.timeText : ''}`;
 
-      const meta = document.createElement('div');
-      meta.className = 'cal-item-meta';
-      meta.append(
-        noticeSourceTag(ev.notice),
-        createKindTag(ev.notice.notice_kind),
-      );
-      if (ev.notice.category) {
-        meta.append(createCategoryTag(ev.notice.category));
+        const link = document.createElement('a');
+        link.className = 'cal-item-link';
+        link.href = ev.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = ev.title;
+        const arrow = document.createElement('span');
+        arrow.className = 'ext-arrow';
+        arrow.setAttribute('aria-hidden', 'true');
+        arrow.textContent = ' ↗';
+        link.append(arrow);
+
+        const meta = document.createElement('div');
+        meta.className = 'cal-item-meta';
+        meta.append(noticeTag('学科竞赛', 'comp-cal-badge'));
+        if (ev.organizer) meta.append(noticeTag(ev.organizer));
+        const hubLink = document.createElement('a');
+        hubLink.className = 'comp-overlay-hub-link';
+        hubLink.href = '/competitions/';
+        hubLink.textContent = '学科竞赛页 →';
+        meta.append(hubLink);
+
+        main.append(link, meta);
+      } else {
+        const activity = ev.track === 'event';
+        timeBadge.className = 'cal-item-time is-' + (activity ? 'activity' : st);
+        timeBadge.textContent = (activity ? '活动 ' : '截止 ') + (ev.timeText || '当天');
+
+        const link = document.createElement('a');
+        link.className = 'cal-item-link';
+        link.href = ev.notice.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = ev.notice.title;
+        const arrow = document.createElement('span');
+        arrow.className = 'ext-arrow';
+        arrow.setAttribute('aria-hidden', 'true');
+        arrow.textContent = ' ↗';
+        link.append(arrow);
+
+        const meta = document.createElement('div');
+        meta.className = 'cal-item-meta';
+        meta.append(
+          noticeSourceTag(ev.notice),
+          createKindTag(ev.notice.notice_kind),
+        );
+        if (ev.notice.category) {
+          meta.append(createCategoryTag(ev.notice.category));
+        }
+
+        main.append(link, meta);
       }
 
-      main.append(link, meta);
       li.append(timeBadge, main);
       list.append(li);
     }
@@ -1584,7 +1818,14 @@ function renderCalendar(now: number) {
     else eventsByDate.set(ev.dateKey, [ev]);
   }
   for (const list of eventsByDate.values()) {
-    list.sort((a, b) => (a.sortMinutes - b.sortMinutes) || compareLatest(a.notice, b.notice));
+    list.sort((a, b) => {
+      if (a.sortMinutes !== b.sortMinutes) return a.sortMinutes - b.sortMinutes;
+      if (a.kind === 'notice' && b.kind === 'notice') return compareLatest(a.notice, b.notice);
+      if (a.kind !== b.kind) return a.kind === 'notice' ? -1 : 1;
+      const titleA = a.kind === 'competition' ? a.title : a.notice.title;
+      const titleB = b.kind === 'competition' ? b.title : b.notice.title;
+      return titleA.localeCompare(titleB, 'zh-CN');
+    });
   }
 
   const monthEventDates = [...eventsByDate.keys()]
@@ -1782,6 +2023,7 @@ function applyFilters() {
 
   const calEventsCount = getFilteredCalendarEvents().length;
   calendarViewCount.textContent = String(calEventsCount);
+  updateCompetitionOverlayUi();
 
   if (viewMode === 'calendar') {
     resultsHeading.textContent = '在线日历';
@@ -2090,6 +2332,16 @@ for (const button of scheduleButtons) {
     applyFilters();
   });
 }
+
+calCompOverlayBtn.addEventListener('click', () => {
+  if (compOverlayEnabled) {
+    compOverlayEnabled = false;
+    updateCompetitionOverlayUi();
+    applyFilters();
+  } else {
+    void enableCompetitionOverlay();
+  }
+});
 
 aiOnlyBtn.addEventListener('click', () => {
   aiOnly = !aiOnly;

@@ -8,8 +8,9 @@ from unittest.mock import patch
 
 from swu_notice.analyzer import analysis
 from swu_notice.cli import digest_due
+from swu_notice.competitions import validate_catalog
 from swu_notice.config import now
-from swu_notice.mailer import Mailer
+from swu_notice.mailer import Mailer, competition_matches_profile
 from swu_notice.storage import Storage
 
 
@@ -182,6 +183,97 @@ class MailerTest(unittest.TestCase):
         self.assertIn('填表细节', digest_text)
         self.assertIn(f'{deadline}（剩余', digest_text)
         self.assertNotIn('历史钉钉通知', digest_text)
+
+    @patch('swu_notice.mailer.smtplib.SMTP_SSL')
+    @patch.dict(os.environ, PUBLIC_BASE_URL='https://example.org')
+    def test_external_competition_profile_matching_digest_and_deduped_alerts(self, smtp_class):
+        catalog = validate_catalog({
+            'competitions': [
+                {
+                    'id': 'mcm-icm', 'name': '美国大学生数学建模竞赛（MCM/ICM）', 'short_name': '美赛',
+                    'track': 'math-data', 'organizer': 'COMAP', 'official_url': 'https://www.comap.com/contests/mcm-icm',
+                    'tags': ['cis-ref'], 'audiences': ['undergrad'], 'colleges': [],
+                    'team_size': '1–3人组队', 'typical_months': [1, 2], 'summary': '国际数学建模赛事',
+                    'match_patterns': {'include': ['MCM/ICM'], 'exclude': []},
+                },
+                {
+                    'id': 'cpipc-grad', 'name': '中国研究生创新实践系列大赛', 'short_name': '研创赛',
+                    'track': 'general-academic', 'organizer': '中国学位与研究生教育学会',
+                    'official_url': 'https://cpipc.acge.org.cn/',
+                    'tags': ['grad-series'], 'audiences': ['master', 'phd'], 'colleges': [],
+                    'team_size': '1–5人组队', 'typical_months': [5, 6], 'summary': '研究生系列赛事',
+                    'match_patterns': {'include': ['研究生创新实践'], 'exclude': []},
+                },
+                {
+                    'id': 'icpc', 'name': 'ICPC 国际大学生程序设计竞赛', 'short_name': 'ICPC',
+                    'track': 'algorithm', 'organizer': 'ICPC', 'official_url': 'https://icpc.global/',
+                    'tags': ['cahe-84', 'ceracu-28', 'cis-ref'], 'audiences': ['undergrad'],
+                    'colleges': ['计算机与信息科学学院 / 软件学院'],
+                    'team_size': '3人1机', 'typical_months': [10, 11], 'summary': '算法竞赛',
+                    'match_patterns': {'include': ['ICPC'], 'exclude': []},
+                },
+            ]
+        })
+        cis_profile = {'身份': '西南大学本科生', '学院': '计算机与信息科学学院 / 软件学院'}
+        self.assertTrue(competition_matches_profile(catalog[0], cis_profile))
+        self.assertFalse(competition_matches_profile(catalog[1], cis_profile))
+        self.assertTrue(competition_matches_profile(catalog[2], cis_profile))
+        self.assertFalse(competition_matches_profile(catalog[0], {**cis_profile, 'competition_mail_enabled': False}))
+        self.assertFalse(competition_matches_profile(catalog[0], {**cis_profile, 'competition_tracks': ['algorithm']}))
+        self.assertTrue(competition_matches_profile(catalog[2], {**cis_profile, 'competition_tags': ['ceracu-28']}))
+
+        transport = smtp_class.return_value
+        mailer = Mailer(self.storage, cis_profile, catalog=catalog)
+        ddl_10d = (now().date() + timedelta(days=10)).isoformat()
+        ddl_2d = (now().date() + timedelta(days=2)).isoformat()
+        evt_12d = (now().date() + timedelta(days=12)).isoformat()
+
+        # 1) Uninitialized baseline row (initialized=0) with >3d deadline must NOT trigger comp-new alert
+        self.storage.upsert_competition_state(
+            'mcm-icm', registration_deadline=ddl_10d, competition_date=evt_12d,
+            source_url='https://www.comap.com/contests/mcm-icm', confidence='official_site', initialized=0,
+        )
+        self.assertEqual(0, mailer.send_competition_alerts())
+        transport.send_message.assert_not_called()
+
+        # 2) Post-baseline discovery (initialized=1) triggers comp-new ONCE; urgent <=3d triggers comp-urgent ONCE
+        self.storage.upsert_competition_state(
+            'mcm-icm', registration_deadline=ddl_10d, competition_date=evt_12d,
+            source_url='https://www.comap.com/contests/mcm-icm', confidence='official_site', initialized=1,
+        )
+        self.storage.upsert_competition_state(
+            'icpc', registration_deadline=ddl_2d,
+            source_url='https://icpc.global/', confidence='official_site', initialized=0,
+        )
+        self.storage.upsert_competition_state(
+            'cpipc-grad', registration_deadline=ddl_2d,
+            source_url='https://cpipc.acge.org.cn/', confidence='official_site', initialized=1,
+        )
+        self.assertEqual(2, mailer.send_competition_alerts())
+        self.assertEqual(0, mailer.send_competition_alerts())
+        self.assertEqual(1, transport.send_message.call_count)
+        alert_msg = transport.send_message.call_args.args[0]
+        self.assertEqual('[西大竞赛] 报名提醒 · 2 项', alert_msg['Subject'])
+        alert_html = alert_msg.get_body('html').get_content()
+        self.assertIn('https://example.org/competitions/', alert_html)
+        self.assertIn('美国大学生数学建模竞赛', alert_html)
+        self.assertIn('ICPC', alert_html)
+        self.assertNotIn('中国研究生创新实践系列大赛', alert_html)
+
+        with self.storage.connect() as db:
+            keys = {row['dedupe_key'] for row in db.execute("SELECT dedupe_key FROM mail_log WHERE status = 'sent'")}
+        self.assertIn(f'comp-new:mcm-icm:{ddl_10d}', keys)
+        self.assertIn(f'comp-urgent:icpc:{ddl_2d}', keys)
+
+        # 3) Daily digest merges 14-day upcoming competition schedule entries ([学科竞赛]) + newly discovered cards
+        sent_digest = mailer.send_digest(slot='comp-digest-slot')
+        self.assertEqual(1, sent_digest)
+        digest_msg = transport.send_message.call_args.args[0]
+        digest_html = digest_msg.get_body('html').get_content()
+        self.assertIn('[学科竞赛]', digest_html)
+        self.assertIn(ddl_10d, digest_html)
+        self.assertIn(evt_12d, digest_html)
+        self.assertIn(ddl_2d, digest_html)
 
 
 if __name__ == '__main__':

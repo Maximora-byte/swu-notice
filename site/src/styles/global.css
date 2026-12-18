@@ -2723,3 +2723,793 @@ input[type="search"]::-webkit-search-cancel-button {
   .profile-fields { grid-template-columns: minmax(0, 1fr); }
   .cal-schedule { max-width: 100%; }
 }
+
+/* Primary Masthead Navigation */
+.masthead-brand {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+
+.primary-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  flex-shrink: 0;
+}
+
+.primary-nav-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 5px;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.primary-nav-link:hover {
+  color: var(--ink);
+}
+
+.primary-nav-link[aria-current="page"] {
+  background: var(--bg-card);
+  color: var(--accent);
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Competitions Page Layout & Controls */
+.kpi-swu:hover,
+.kpi-swu[aria-pressed="true"] {
+  border-color: var(--kind-upcoming-border);
+  background: var(--wechat-soft);
+}
+
+.kpi-swu[aria-pressed="true"] .kpi-value,
+.kpi-swu:hover .kpi-label {
+  color: var(--wechat);
+}
+
+.kpi-comp-total:hover {
+  background: var(--bg-subtle);
+}
+
+.comp-disclaimer {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+
+.comp-disclaimer p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.comp-disclaimer-badge {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.comp-board {
+  display: grid;
+  gap: 24px;
+  overflow-wrap: anywhere;
+}
+
+.comp-command-bar {
+  grid-area: auto;
+}
+
+.comp-profile-strip {
+  margin-block-end: 6px;
+}
+
+.profile-inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  color: var(--accent);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.profile-inline-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.comp-profile-strip .profile-tools a.text-button {
+  text-decoration: none;
+}
+
+.comp-bar-ics {
+  margin-inline-start: auto;
+  height: 36px;
+}
+
+.comp-results {
+  grid-area: auto;
+}
+
+/* Recognition Tag Tones */
+.comp-tag-filter.tag-tone-cahe-84[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.comp-tag-filter.tag-tone-ceracu-28[aria-pressed="true"] {
+  background: var(--ai);
+  border-color: var(--ai);
+  color: var(--on-accent);
+}
+
+.comp-tag-filter.tag-tone-cis-ref[aria-pressed="true"] {
+  background: var(--college);
+  border-color: var(--college);
+  color: var(--on-accent);
+}
+
+.comp-tag-filter.tag-tone-grad-series[aria-pressed="true"] {
+  background: var(--campus);
+  border-color: var(--campus);
+  color: var(--on-accent);
+}
+
+.comp-tag-filter.tag-tone-swu-campus[aria-pressed="true"],
+.comp-tag-filter.tag-tone-beginner[aria-pressed="true"] {
+  background: var(--wechat);
+  border-color: var(--wechat);
+  color: var(--on-accent);
+}
+
+/* Competition Cards Grid */
+.comp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding-top: 18px;
+}
+
+.comp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.comp-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.comp-card.status-open {
+  border-top: 2px solid var(--accent);
+}
+
+.comp-card.status-closed,
+.comp-card.is-match-low {
+  opacity: 0.84;
+}
+
+.comp-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.comp-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.comp-status-badge.is-open {
+  background: var(--wechat-soft);
+  color: var(--wechat);
+}
+
+.comp-status-badge.is-upcoming {
+  background: var(--ai-soft);
+  color: var(--ai);
+}
+
+.comp-status-badge.is-seasonal,
+.comp-status-badge.is-closed {
+  background: var(--bg-subtle);
+  color: var(--ink-muted);
+}
+
+.comp-short-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--bg-canvas);
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.comp-card-title {
+  margin: 0;
+  font-family: var(--editorial-serif);
+  font-size: clamp(1.08rem, 1.55vw, 1.26rem);
+  font-weight: 650;
+  line-height: 1.42;
+}
+
+.comp-card-title a {
+  color: var(--ink);
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.comp-card-title a:hover {
+  color: var(--accent);
+}
+
+.comp-card-title a:hover .ext-arrow {
+  color: var(--accent);
+  transform: translate(1px, -1px);
+}
+
+.comp-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.comp-rec-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  transition: filter 120ms ease, border-color 120ms ease;
+}
+
+.comp-rec-tag:hover {
+  filter: brightness(0.95);
+}
+
+.comp-rec-tag.tag-tone-cahe-84 {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.comp-rec-tag.tag-tone-ceracu-28 {
+  background: var(--ai-soft);
+  border-color: var(--ai-border);
+  color: var(--ai);
+}
+
+.comp-rec-tag.tag-tone-cis-ref {
+  background: var(--college-soft);
+  border-color: var(--kind-publicity-border);
+  color: var(--college);
+}
+
+.comp-rec-tag.tag-tone-grad-series {
+  background: var(--campus-soft);
+  border-color: var(--campus-border);
+  color: var(--campus);
+}
+
+.comp-rec-tag.tag-tone-swu-campus,
+.comp-rec-tag.tag-tone-beginner {
+  background: var(--wechat-soft);
+  border-color: var(--kind-upcoming-border);
+  color: var(--wechat);
+}
+
+/* Schedule Strip */
+.comp-schedule-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border);
+}
+
+.comp-schedule-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.comp-sched-k {
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+.comp-sched-v {
+  font-weight: 700;
+}
+
+.comp-sched-d {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.comp-schedule-pill.is-urgent {
+  background: var(--urgent-soft);
+  color: var(--urgent);
+}
+
+.comp-schedule-pill.is-swu {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.comp-schedule-pill.is-official {
+  background: var(--ai-soft);
+  color: var(--ai);
+}
+
+.comp-schedule-pill.is-event {
+  background: var(--college-soft);
+  color: var(--college);
+}
+
+.comp-schedule-pill.is-seasonal,
+.comp-schedule-pill.is-expired {
+  background: var(--bg-subtle);
+  color: var(--ink-muted);
+}
+
+.comp-season-tag {
+  margin-inline-start: auto;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.comp-card-summary {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+  text-wrap: pretty;
+}
+
+.comp-card-note {
+  margin: 0;
+  padding: 4px 0 4px 10px;
+  border-inline-start: 2px solid var(--ai-border);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+/* Linked SWU Notices Box inside Competition Card */
+.comp-swu-box {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  display: grid;
+  gap: 8px;
+}
+
+.comp-swu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+
+.comp-swu-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.comp-swu-item {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 5px;
+}
+
+.comp-swu-item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.comp-swu-link {
+  display: inline;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+  line-height: 1.5;
+}
+
+.comp-swu-link:hover {
+  color: var(--accent);
+}
+
+.comp-swu-link svg {
+  display: inline-block;
+  vertical-align: -1.5px;
+  margin-inline-end: 4px;
+  color: var(--campus);
+}
+
+.comp-swu-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+}
+
+.comp-swu-date {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.comp-swu-summary {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.comp-swu-more {
+  border-top: 1px dashed var(--border-strong);
+  padding-top: 7px;
+}
+
+.comp-swu-more summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  list-style: none;
+}
+
+.comp-swu-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.comp-swu-more[open] summary {
+  margin-bottom: 8px;
+}
+
+/* Card Footer */
+.comp-card-footer {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.comp-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  min-width: 0;
+}
+
+.comp-meta-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.comp-meta-k {
+  color: var(--ink-muted);
+}
+
+.comp-confidence {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.comp-confidence::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+}
+
+.comp-confidence.is-swu_official {
+  color: var(--wechat);
+}
+
+.comp-confidence.is-swu_official::before {
+  background: var(--wechat);
+}
+
+.comp-confidence.is-official_site {
+  color: var(--ai);
+}
+
+.comp-confidence.is-official_site::before {
+  background: var(--ai);
+}
+
+.comp-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+
+.comp-source-link {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  text-decoration: none;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.comp-source-link:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.comp-official-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.comp-official-cta:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Campus Extras Section */
+.campus-extras-section {
+  margin-top: 38px;
+  padding-top: 24px;
+  border-top: 2px solid var(--border-strong);
+  scroll-margin-top: 80px;
+}
+
+.campus-extras-head {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.campus-extras-title-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.campus-extras-head h2 {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--editorial-serif);
+  font-size: clamp(1.35rem, 2.3vw, 1.8rem);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.comp-section-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.campus-extras-copy {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink-muted);
+}
+
+.comp-empty-note {
+  margin: 18px 0 8px;
+  padding: 18px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  color: var(--ink-muted);
+  font-size: 13.5px;
+  text-align: center;
+  grid-column: 1 / -1;
+}
+
+/* Homepage Calendar Competition DDL Overlay */
+.cal-overlay-toggle {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+
+.cal-overlay-toggle[aria-pressed="true"] {
+  border-color: var(--ai-border);
+  background: var(--ai-soft);
+  color: var(--ai);
+}
+
+.comp-overlay-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ai);
+  flex-shrink: 0;
+}
+
+.cal-dot.is-competition,
+.cal-mobile-dot.is-competition {
+  background: var(--ai);
+}
+
+.cal-event-chip.is-competition,
+.cal-cell.is-selected .cal-event-chip.is-competition,
+.cal-item-time.is-competition {
+  border-left-color: var(--ai);
+  background: var(--ai-soft);
+  color: var(--ai);
+}
+
+.notice-tag.comp-cal-badge {
+  background: var(--ai-soft);
+  border: 1px solid var(--ai-border);
+  color: var(--ai);
+  font-weight: 600;
+}
+
+.comp-overlay-hub-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 3px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.comp-overlay-hub-link:hover {
+  background: var(--accent-soft);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (max-width: 920px) {
+  .comp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .masthead-brand {
+    gap: 10px;
+  }
+
+  .primary-nav-link {
+    padding: 0 9px;
+    font-size: 12.5px;
+  }
+}
+
+@media (max-width: 680px) {
+  .comp-card {
+    padding: 15px;
+  }
+
+  .comp-bar-ics {
+    margin-inline-start: 0;
+  }
+
+  .comp-disclaimer {
+    flex-direction: column;
+    gap: 5px;
+  }
+}
+
+@media (max-width: 560px) {
+  .masthead-inner {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .masthead-brand {
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
+
+  .primary-nav-link {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+}

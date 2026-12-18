@@ -1024,6 +1024,65 @@ class AnalyzerTest(unittest.TestCase):
             finally:
                 analyzer.close()
 
+    def test_school_scope_title_pattern_lifts_external_college_cap_in_rules_and_ai(self):
+        ylpsy = {
+            'id': 'college-ylpsy',
+            'name': '袁隆平书院（创新创业学院）',
+            'type': 'college',
+            'college': '袁隆平书院',
+            'school_scope_title_pattern': '西南大学|全校|创新创业|大创|中国国际大学生创新大赛|挑战杯|竞赛|众创空间',
+        }
+        profile = {'身份': '西南大学本科生', '学院': '计算机与信息科学学院 / 软件学院'}
+
+        # Local rules lift <= 45 cap for school-wide innovation/competition titles
+        open_rule = analyze_rules(
+            {
+                'title': '关于开展2026年中国国际大学生创新大赛西南大学校赛的通知',
+                'body_text': '请各学院组织本科生按时报名参赛，报名截止2026年5月15日。',
+                'published_at': '2026-04-01',
+            },
+            ylpsy,
+            profile,
+        )
+        self.assertGreaterEqual(open_rule['relevance_score'], 50)
+        self.assertEqual('school', open_rule['audience_profile']['scope'])
+
+        # College-only exclusions keep the <= 45 cap
+        closed_rule = analyze_rules(
+            {
+                'title': '关于开展2026年创新创业项目院内选拔的通知',
+                'body_text': '仅限本院学生报名参加，请于5月15日前提交材料。',
+                'published_at': '2026-04-01',
+            },
+            ylpsy,
+            profile,
+        )
+        self.assertLessEqual(closed_rule['relevance_score'], 45)
+        self.assertEqual('college', closed_rule['audience_profile']['scope'])
+
+        # AI path also lifts <= 45 cap so urgent competition notices can reach immediate alert band (>= 80)
+        client = Mock()
+        client.chat.completions.create.return_value.choices = [Mock(message=Mock(content=json.dumps({
+            'is_notice': True, 'relevance_score': 88, 'audience': '全校本科生',
+            'eligibility': 'matches', 'eligibility_quote': '请各学院组织本科生按时报名参赛',
+            'action_status': 'open', 'category': '学术科研', 'notice_kind': 'upcoming',
+            'deadline': '2026-05-15', 'deadline_scope': 'reader',
+            'deadline_quote': '报名截止2026年5月15日',
+            'event_date': None, 'event_date_quote': '',
+            'audience_profile': {'scope': 'school', 'roles': ['undergrad'], 'grades': [], 'campuses': []},
+            'summary': '西南大学校赛启动，本科生须于5月15日前报名。', 'reason': '全校双创竞赛',
+        })))]
+        ai_res = Analyzer(profile, client).analyze(
+            {
+                'title': '关于开展2026年中国国际大学生创新大赛西南大学校赛的通知',
+                'body_text': '请各学院组织本科生按时报名参赛，报名截止2026年5月15日。',
+                'published_at': '2026-04-01',
+            },
+            ylpsy,
+        )
+        self.assertEqual(88, ai_res['relevance_score'])
+        self.assertEqual('school', ai_res['audience_profile']['scope'])
+
 
 if __name__ == '__main__':
     unittest.main()

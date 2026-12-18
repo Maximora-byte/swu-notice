@@ -12,7 +12,7 @@ service (crawler → SQLite → personal mail)
                  agent → CLI / stdio MCP / optional HTTP MCP
 ```
 
-公开通知包含摘要与日程，校内通知只提供索引和校内原链。钉钉、飞书仅供本人使用。默认关闭私聊模型分析。不要把 service 的数据卷或配置目录挂载给 agent。
+公开通知包含摘要与日程，校内通知只提供索引和校内原链。站点另提供 `/competitions/` 学科竞赛专题（含 `/data/competitions.json` 与 `/data/competitions.ics` 订阅）。钉钉、飞书仅供本人使用。默认关闭私聊模型分析。不要把 service 的数据卷或配置目录挂载给 agent。
 
 ## Docker Compose
 
@@ -36,7 +36,7 @@ docker compose --profile mcp up -d --build swu-notice-mcp
 
 ## systemd
 
-使用 Python 3.12/3.13，在 service/ 创建虚拟环境并安装 requirements.txt。以独立用户 swu-notice 运行 `python -m swu_notice daemon`，工作目录为 service/，EnvironmentFile 指向权限 0600 的 /etc/swu-notice/env（按 service/.env.example 配置），DATA_DIR 指向 /var/lib/swu-notice/data，PUBLIC_DIR 指向 /srv/swu-notice/public。私有目录权限设为 0700。本机可运行 `python -m swu_notice local-query --days 7 --json`。
+使用 Python 3.12/3.13，在 service/ 创建虚拟环境并安装 requirements.txt。以独立用户 swu-notice 运行 `python -m swu_notice daemon`，工作目录为 service/，EnvironmentFile 指向权限 0600 的 /etc/swu-notice/env（按 service/.env.example 配置），DATA_DIR 指向 /var/lib/swu-notice/data，PUBLIC_DIR 指向 /srv/swu-notice/public。私有目录权限设为 0700。本机可运行 `python -m swu_notice local-query --days 7 --json` 或 `python -m swu_notice sync-competitions --no-mail` 手动刷新学科竞赛日程与导出。
 
 可选远程服务使用独立无登录用户 swu-agent。将 agent 构建后的 dist/ 和 package.json 放在 /opt/swu-notice-agent/app/，确保该用户只能读取公开导出且不能读取采集配置或数据。核对 deploy/swu-notice-agent.service 的路径和 Node 版本后安装到 /etc/systemd/system，执行 daemon-reload 并启用该单元。默认监听 127.0.0.1:8765。
 
@@ -50,6 +50,7 @@ cd swu-notice/agent
 npm ci && npm run build
 node dist/cli.mjs search --query 选课 --json
 node dist/cli.mjs deadlines --days 14 --json
+node dist/cli.mjs competitions --json
 node dist/cli.mjs mcp
 ```
 

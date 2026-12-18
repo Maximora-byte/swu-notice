@@ -34,7 +34,7 @@ CAS_HOST = "uaaap.swu.edu.cn"
 DATE = re.compile(r"(?<!\d)(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?!\d)")
 SPLIT_DATE = re.compile(r"(?<!\d)(?:(\d{2})\s+(\d{4})[-./](\d{2})|(\d{4})[-./](\d{2})\s+(\d{2}))(?!\d)")
 DETAIL_DATE = re.compile(r"发布时间\s*[:：]\s*(\d{4})[-年](\d{1,2})[-月](\d{1,2})")
-SUBSECTION = re.compile(r"通知公告|公告通知|本科教学|学术动态")
+SUBSECTION = re.compile(r"通知公告|公告通知|本科教学|学术动态|学科竞赛|创新创业|双创动态|竞赛通知")
 TITLE_SELECTORS = (".jxzx_r h2", ".p1", ".title", "h3", ".h4", ".no-wrap", "h4", "h2", "p")
 DETAIL_TITLE_SELECTORS = (
     'form[name="_newscontent_fromname"] h1', 'form[name="_newscontent_fromname"] h2',
@@ -400,7 +400,7 @@ def _section_urls(soup, base_url):
             path = urlsplit(url).path
             if path.lower().endswith(".htm") and not ARTICLE_PATH.search(path):
                 sections.setdefault(url, None)
-    return list(sections)[:2]
+    return list(sections)[:3]
 
 
 def _infer_wechat_college(account_name: str | None) -> str | None:

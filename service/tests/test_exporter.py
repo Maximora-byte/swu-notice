@@ -63,7 +63,13 @@ class ExportTest(unittest.TestCase):
                 if row['campus_only']:
                     self.assertEqual(len(row), 10)
             self.assertNotIn('secret', str(data))
-            for token in ('https://swu.example.edu/data/agent-index.json', 'campus_only', '非官方'):
+            for token in (
+                'https://swu.example.edu/data/agent-index.json',
+                'https://swu.example.edu/data/competitions.json',
+                'https://swu.example.edu/data/competitions.ics',
+                'campus_only',
+                '非官方',
+            ):
                 self.assertIn(token, text)
             self.assertEqual('/mcp' in text, enabled)
             self.assertEqual(data.get('mcp_url'), 'https://swu.example.edu/mcp' if enabled else None)
@@ -670,9 +676,58 @@ class ExportTest(unittest.TestCase):
              patch('swu_notice.exporter.atomic_write', side_effect=tracked_atomic_write):
             export(self.storage, [SOURCE], self.output)
         self.assertEqual([True], connect_calls)
-        self.assertEqual(7, len(write_events))
+        self.assertEqual(9, len(write_events))
         self.assertEqual(('metadata.json', True), write_events[-1])
+        self.assertIn(('competitions.json', True), write_events)
+        self.assertIn(('competitions.ics', True), write_events)
         self.assertTrue(all(inside for _, inside in write_events))
+
+    def test_reclassify_idempotently_refreshes_ylpsy_audience_profile_without_touching_ai_summary(self):
+        ylpsy = {
+            'id': 'college-ylpsy',
+            'name': '袁隆平书院（创新创业学院）',
+            'type': 'college',
+            'college': '袁隆平书院',
+            'url': 'https://ylpsy.swu.edu.cn/',
+        }
+        today_iso = now().date().isoformat()
+        old_profile = {'scope': 'college', 'roles': ['undergrad'], 'grades': [], 'campuses': []}
+        self.storage.record_source(ylpsy, [
+            {
+                **analysis(True, 45, '学术科研'),
+                'title': '关于开展2026年中国国际大学生创新大赛西南大学校赛的通知',
+                'url': 'https://ylpsy.swu.edu.cn/info/1/10.htm',
+                'published_at': today_iso,
+                'body_text': '请各学院组织本科生积极申报参赛。',
+                'audience_profile': old_profile,
+                'summary': '保留历史AI精炼摘要不可覆盖',
+                'summary_source': 'ai',
+            },
+            {
+                **analysis(True, 45, '行政人事'),
+                'title': '袁隆平书院关于班主任选聘的通知',
+                'url': 'https://ylpsy.swu.edu.cn/info/1/11.htm',
+                'published_at': today_iso,
+                'body_text': '请按院内通知要求办理。',
+                'audience_profile': {'scope': 'college', 'roles': [], 'grades': [], 'campuses': []},
+                'summary': '保留院内AI摘要',
+                'summary_source': 'ai',
+            },
+        ])
+        env = {'DATA_DIR': str(self.output.parent / 'private'), 'PUBLIC_DIR': str(self.output)}
+        with patch.dict(os.environ, env):
+            first = reclassify_public_notices(Settings(), self.storage, {'身份': '西南大学本科生'})
+            second = reclassify_public_notices(Settings(), self.storage, {'身份': '西南大学本科生'})
+        self.assertEqual(1, first['audience_refreshed'])
+        self.assertEqual(0, second['audience_refreshed'])
+        with self.storage.connect() as db:
+            row = db.execute("SELECT summary, summary_source, audience_profile, notified_mode FROM notices WHERE url LIKE '%/10.htm'").fetchone()
+            internal = db.execute("SELECT audience_profile FROM notices WHERE url LIKE '%/11.htm'").fetchone()
+        self.assertEqual('保留历史AI精炼摘要不可覆盖', row['summary'])
+        self.assertEqual('ai', row['summary_source'])
+        self.assertEqual('baseline', row['notified_mode'])
+        self.assertEqual('school', json.loads(row['audience_profile'])['scope'])
+        self.assertEqual('college', json.loads(internal['audience_profile'])['scope'])
 
 
 if __name__ == '__main__':
