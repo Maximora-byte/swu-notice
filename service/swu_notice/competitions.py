@@ -492,13 +492,70 @@ def _pick_date(values, instant):
     return None
 
 
+STATUS_PRIORITY = {
+    "open": 0,
+    "upcoming": 1,
+    "seasonal": 2,
+    "closed": 3,
+}
+
+
+def historical_season_blocks(typical_months):
+    """Group typical_months (1..12) into contiguous circular blocks [(start, end, wraps), ...]."""
+    months = sorted({m for m in (typical_months or ()) if type(m) is int and 1 <= m <= 12})
+    if not months:
+        return []
+    if len(months) == 12:
+        return [(1, 12, False)]
+    runs = []
+    for month in months:
+        if runs and runs[-1][-1] + 1 == month:
+            runs[-1].append(month)
+        else:
+            runs.append([month])
+    if len(runs) > 1 and runs[0][0] == 1 and runs[-1][-1] == 12:
+        merged = runs[-1] + runs[0]
+        return [(merged[0], merged[-1], True)] + [(run[0], run[-1], False) for run in runs[1:-1]]
+    return [(run[0], run[-1], False) for run in runs]
+
+
+def historical_onset_info(typical_months, current_month):
+    """Return (distance_0_to_11, start_month) for the nearest upcoming historical season start."""
+    if type(current_month) is not int or not (1 <= current_month <= 12):
+        return None
+    months = {m for m in (typical_months or ()) if type(m) is int and 1 <= m <= 12}
+    if not months:
+        return None
+    if len(months) == 12:
+        return (0, current_month)
+    blocks = historical_season_blocks(months)
+    best = min(blocks, key=lambda blk: ((blk[0] - current_month) % 12, blk[0]))
+    return ((best[0] - current_month) % 12, best[0])
+
+
+def _authority_rank(tags):
+    tag_set = set(tags or ())
+    if "cahe-84" in tag_set and "ceracu-28" in tag_set:
+        return 0
+    if "cahe-84" in tag_set:
+        return 1
+    if "ceracu-28" in tag_set:
+        return 2
+    if tag_set & {"swu-campus", "cis-ref", "grad-series"}:
+        return 3
+    return 4
+
+
+def _swu_notice_tier(swu_notices):
+    if any(not item.get("campus_only") for item in swu_notices):
+        return 2
+    return 1 if swu_notices else 0
+
+
 def _in_typical_window(typical_months, today):
-    window_months = {
-        today.month,
-        (today + timedelta(days=30)).month,
-        (today + timedelta(days=60)).month,
-    }
-    return any(month in window_months for month in typical_months)
+    """True only when a historical season block starts within [m0, m0+1, m0+2] circularly."""
+    onset = historical_onset_info(typical_months, today.month)
+    return onset is not None and onset[0] <= 2
 
 
 def build_competitions_payload(catalog, notice_rows, states, *, generated_at=None, instant=None):
@@ -526,14 +583,14 @@ def build_competitions_payload(catalog, notice_rows, states, *, generated_at=Non
 
     campus_extras = collect_campus_extras(notice_rows, matched_notice_ids, instant=current)
 
-    competitions = []
+    ranked_competitions = []
     recent_cutoff = current - timedelta(days=60)
     horizon_30d = current + timedelta(days=30)
     upcoming_deadlines_30d = 0
     open_or_upcoming = 0
     with_swu_notice = 0
 
-    for comp in compiled:
+    for catalog_index, comp in enumerate(compiled):
         comp_id = comp["id"]
         swu_list = sorted(linked[comp_id], key=lambda item: _swu_notice_sort_key(item, current))[:6]
         if swu_list:
@@ -608,13 +665,15 @@ def build_competitions_payload(catalog, notice_rows, states, *, generated_at=Non
         else:
             effective_deadline = None
 
+        onset = historical_onset_info(comp["typical_months"], today.month)
+
         if future_deadlines or has_open_public_swu:
             status = "open"
         elif future_events:
             status = "upcoming"
         elif recent_expired:
             status = "closed"
-        elif _in_typical_window(comp["typical_months"], today):
+        elif onset is not None and onset[0] <= 2:
             status = "upcoming"
         else:
             status = "seasonal"
@@ -637,35 +696,48 @@ def build_competitions_payload(catalog, notice_rows, states, *, generated_at=Non
         else:
             confidence = "catalog_fallback"
 
-        competitions.append(
-            {
-                "id": comp_id,
-                "name": comp["name"],
-                "short_name": comp["short_name"],
-                "aliases": list(comp["aliases"]),
-                "track": comp["track"],
-                "organizer": comp["organizer"],
-                "official_url": comp["official_url"],
-                "tags": list(comp["tags"]),
-                "audiences": list(comp["audiences"]),
-                "colleges": list(comp["colleges"]),
-                "team_size": comp["team_size"],
-                "typical_months": list(comp["typical_months"]),
-                "summary": comp["summary"],
-                "status": status,
-                "registration_deadline": reg_deadline,
-                "competition_date": comp_date,
-                "season_label": season_label,
-                "source_url": source_url,
-                "summary_note": summary_note,
-                "swu_deadline": swu_deadline,
-                "swu_event_date": swu_event_date,
-                "effective_deadline": effective_deadline,
-                "confidence": confidence,
-                "official_checked_at": official_checked_at,
-                "swu_notices": swu_list,
-            }
+        entry = {
+            "id": comp_id,
+            "name": comp["name"],
+            "short_name": comp["short_name"],
+            "aliases": list(comp["aliases"]),
+            "track": comp["track"],
+            "organizer": comp["organizer"],
+            "official_url": comp["official_url"],
+            "tags": list(comp["tags"]),
+            "audiences": list(comp["audiences"]),
+            "colleges": list(comp["colleges"]),
+            "team_size": comp["team_size"],
+            "typical_months": list(comp["typical_months"]),
+            "summary": comp["summary"],
+            "status": status,
+            "registration_deadline": reg_deadline,
+            "competition_date": comp_date,
+            "season_label": season_label,
+            "source_url": source_url,
+            "summary_note": summary_note,
+            "swu_deadline": swu_deadline,
+            "swu_event_date": swu_event_date,
+            "effective_deadline": effective_deadline,
+            "confidence": confidence,
+            "official_checked_at": official_checked_at,
+            "swu_notices": swu_list,
+        }
+        sort_key = (
+            STATUS_PRIORITY.get(status, 9),
+            0 if future_deadlines else 1,
+            min(pair[0] for pair in future_deadlines).timestamp() if future_deadlines else 0.0,
+            0 if future_events else 1,
+            min(pair[0] for pair in future_events).timestamp() if future_events else 0.0,
+            onset[0] if onset is not None else 12,
+            -_swu_notice_tier(swu_list),
+            _authority_rank(comp["tags"]),
+            catalog_index,
         )
+        ranked_competitions.append((sort_key, entry))
+
+    ranked_competitions.sort(key=lambda pair: pair[0])
+    competitions = [entry for _, entry in ranked_competitions]
 
     return {
         "schema_version": 1,

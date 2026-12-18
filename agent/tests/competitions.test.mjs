@@ -556,3 +556,64 @@ test('HTTP MCP list_competitions gracefully handles missing competitions.json', 
   assert.deepEqual(result.structuredContent.items, []);
   assert.deepEqual(result.structuredContent.campus_extras, []);
 });
+
+test('listCompetitions sorts dateless upcoming and seasonal competitions monotonically by historical onset', () => {
+  const base = samplePayload();
+  const makeDateless = (id, status, typical_months, tags = []) => ({
+    id,
+    name: id,
+    short_name: id,
+    aliases: [],
+    track: 'algorithm',
+    organizer: '组委会',
+    official_url: `https://example.org/${id}`,
+    tags,
+    audiences: ['undergrad'],
+    colleges: [],
+    team_size: '个人赛',
+    typical_months,
+    summary: '说明',
+    status,
+    registration_deadline: null,
+    competition_date: null,
+    season_label: null,
+    source_url: null,
+    summary_note: null,
+    swu_deadline: null,
+    swu_event_date: null,
+    effective_deadline: null,
+    confidence: 'catalog_fallback',
+    official_checked_at: generated_at,
+    swu_notices: [],
+  });
+
+  const snapshot = {
+    ...base,
+    source: 'public_dir',
+    competitions: [
+      makeDateless('icpc', 'seasonal', [9, 10, 11, 12], ['cahe-84', 'ceracu-28']),
+      makeDateless('lanqiao', 'seasonal', [10, 11, 12, 4, 5, 6], ['cahe-84', 'ceracu-28']),
+      makeDateless('sw-innovation', 'seasonal', [11, 12, 3, 4, 5], ['ceracu-28']),
+      makeDateless('tipdm-teddy', 'upcoming', [2, 3, 4], ['ceracu-28']),
+      makeDateless('mcm-icm', 'upcoming', [1, 2], ['cis-ref']),
+      makeDateless('univ-ic', 'upcoming', [1, 2, 3, 4, 7, 8], ['cahe-84']),
+      makeDateless('fwwb', 'upcoming', [12, 1, 2, 3, 4, 5], ['cahe-84', 'ceracu-28']),
+    ],
+    campus_extras: [],
+  };
+
+  // December (2026-12-18): upcoming Dec -> Jan (CAHE-84 -> cis-ref) -> Feb; seasonal Mar -> Apr -> Sep
+  const decResult = listCompetitions(snapshot, { include_campus_extras: false }, now);
+  assert.deepEqual(
+    decResult.items.map((i) => i.id),
+    ['fwwb', 'univ-ic', 'mcm-icm', 'tipdm-teddy', 'sw-innovation', 'lanqiao', 'icpc'],
+  );
+
+  // Mid-year (2026-06-15): seasonal order rotates to Sep (icpc, dist 3) -> Oct (lanqiao, dist 4) -> Nov (sw-innovation, dist 5)
+  const junNow = Date.parse('2026-06-15T10:00:00+08:00');
+  const junSeasonal = listCompetitions(snapshot, { status: 'seasonal', include_campus_extras: false }, junNow);
+  assert.deepEqual(
+    junSeasonal.items.map((i) => i.id),
+    ['icpc', 'lanqiao', 'sw-innovation'],
+  );
+});

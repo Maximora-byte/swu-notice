@@ -480,37 +480,222 @@ export function hasUpcomingDeadlineWithinDays(comp: CompetitionItem, days: numbe
   );
 }
 
-export function formatTypicalMonths(months: readonly number[]): string {
-  const valid = [...new Set(months.filter((m) => Number.isInteger(m) && m >= 1 && m <= 12))];
-  if (valid.length === 0) return '具体时间请关注官网';
-  if (valid.length === 1) return `往年多在 ${valid[0]} 月`;
-  const sorted = [...valid].sort((a, b) => a - b);
-  const runs: [number, number][] = [];
-  for (const m of sorted) {
+export type HistoricalSeasonBlock = {
+  start: number;
+  end: number;
+  wraps: boolean;
+  months: number[];
+};
+
+export type HistoricalSeasonOnset = {
+  distance: number;
+  startMonth: number;
+  blocks: HistoricalSeasonBlock[];
+  allYear: boolean;
+};
+
+export function historicalSeasonBlocks(months: readonly number[]): HistoricalSeasonBlock[] {
+  const valid = [...new Set(months.filter((m) => Number.isInteger(m) && m >= 1 && m <= 12))].sort((a, b) => a - b);
+  if (valid.length === 0) return [];
+  if (valid.length === 12) {
+    return [{ start: 1, end: 12, wraps: false, months: valid }];
+  }
+  const runs: number[][] = [];
+  for (const m of valid) {
     const prev = runs[runs.length - 1];
-    if (prev && prev[1] + 1 === m) {
-      prev[1] = m;
+    if (prev && prev[prev.length - 1] + 1 === m) {
+      prev.push(m);
     } else {
-      runs.push([m, m]);
+      runs.push([m]);
     }
   }
-  const formatted = runs.map(([start, end]) => (start === end ? `${start}月` : `${start}–${end}月`));
-  return `往年多在 ${formatted.join('、')}`;
+  if (runs.length > 1 && runs[0][0] === 1 && runs[runs.length - 1][runs[runs.length - 1].length - 1] === 12) {
+    const merged = [...runs[runs.length - 1], ...runs[0]];
+    return [
+      { start: merged[0], end: merged[merged.length - 1], wraps: true, months: merged },
+      ...runs.slice(1, -1).map((r) => ({ start: r[0], end: r[r.length - 1], wraps: false, months: r })),
+    ];
+  }
+  return runs.map((r) => ({ start: r[0], end: r[r.length - 1], wraps: false, months: r }));
 }
 
-function formatCompactMonths(months: readonly number[]): string {
-  const valid = [...new Set(months.filter((m) => Number.isInteger(m) && m >= 1 && m <= 12))];
-  if (valid.length === 0) return '时间见官网';
-  if (valid.length === 1) return `往年 ${valid[0]} 月`;
-  const sorted = [...valid].sort((a, b) => a - b);
-  const runs: [number, number][] = [];
-  for (const m of sorted) {
-    const prev = runs[runs.length - 1];
-    if (prev && prev[1] + 1 === m) prev[1] = m;
-    else runs.push([m, m]);
+export function getHistoricalSeasonOnset(
+  months: readonly number[],
+  currentMonth: number,
+): HistoricalSeasonOnset | undefined {
+  if (!Number.isInteger(currentMonth) || currentMonth < 1 || currentMonth > 12) return undefined;
+  const blocks = historicalSeasonBlocks(months);
+  if (blocks.length === 0) return undefined;
+  if (blocks.length === 1 && blocks[0].months.length === 12) {
+    return { distance: 0, startMonth: currentMonth, blocks, allYear: true };
   }
-  const formatted = runs.map(([start, end]) => (start === end ? `${start}月` : `${start}–${end}月`));
-  return `往年 ${formatted.join('、')}`;
+  const ordered = [...blocks].sort((a, b) => {
+    const distA = (a.start - currentMonth + 12) % 12;
+    const distB = (b.start - currentMonth + 12) % 12;
+    return distA - distB || a.start - b.start;
+  });
+  const nearest = ordered[0];
+  return {
+    distance: (nearest.start - currentMonth + 12) % 12,
+    startMonth: nearest.start,
+    blocks: ordered,
+    allYear: false,
+  };
+}
+
+export function historicalOnsetDistance(months: readonly number[], currentMonth: number): number {
+  return getHistoricalSeasonOnset(months, currentMonth)?.distance ?? 12;
+}
+
+function formatSeasonBlock(block: HistoricalSeasonBlock): string {
+  if (block.months.length === 12) return '全年';
+  if (block.start === block.end) return `${block.start}月`;
+  if (block.wraps) return `${block.start}月–次年${block.end}月`;
+  return `${block.start}–${block.end}月`;
+}
+
+function formatSeasonRangeList(months: readonly number[], currentMonth?: number): string {
+  const blocks = historicalSeasonBlocks(months);
+  if (blocks.length === 0) return '';
+  if (blocks.length === 1 && blocks[0].months.length === 12) return '全年';
+  const ordered = currentMonth !== undefined && Number.isInteger(currentMonth) && currentMonth >= 1 && currentMonth <= 12
+    ? [...blocks].sort((a, b) => {
+        const distA = (a.start - currentMonth + 12) % 12;
+        const distB = (b.start - currentMonth + 12) % 12;
+        return distA - distB || a.start - b.start;
+      })
+    : [...blocks].sort((a, b) => a.start - b.start);
+  return ordered.map(formatSeasonBlock).join('、');
+}
+
+export function formatTypicalMonths(months: readonly number[], currentMonth?: number): string {
+  const range = formatSeasonRangeList(months, currentMonth);
+  if (!range) return '具体时间请关注官网';
+  if (range === '全年') return '往年全年开放';
+  return `往年多在 ${range}`;
+}
+
+export function formatCompactMonths(months: readonly number[], currentMonth?: number): string {
+  const range = formatSeasonRangeList(months, currentMonth);
+  if (!range) return '时间见官网';
+  if (range === '全年') return '往年全年';
+  return `往年 ${range}`;
+}
+
+export function resolvePrimarySchedule(
+  comp: CompetitionItem,
+  now: number,
+): { main: string; sub: string; urgent: boolean; muted: boolean; subMuted: boolean } {
+  const currentMonth = getShanghaiParts(now).month;
+  if (comp.swu_deadline && Number.isFinite(deadlineTime(comp.swu_deadline))) {
+    const info = formatDeadlineCountdown(comp.swu_deadline, now);
+    if (!info.expired) {
+      return {
+        main: `${shortDateOnly(comp.swu_deadline)} 截止`,
+        sub: `校内 · ${info.countdown}`,
+        urgent: info.urgent,
+        muted: false,
+        subMuted: false,
+      };
+    }
+  }
+  if (comp.registration_deadline && Number.isFinite(deadlineTime(comp.registration_deadline))) {
+    const info = formatDeadlineCountdown(comp.registration_deadline, now);
+    if (!info.expired) {
+      return {
+        main: `${shortDateOnly(comp.registration_deadline)} 截止`,
+        sub: info.countdown,
+        urgent: info.urgent,
+        muted: false,
+        subMuted: false,
+      };
+    }
+  }
+  if (comp.competition_date && Number.isFinite(eventTime(comp.competition_date))) {
+    const timing = formatEventTiming(comp.competition_date, now);
+    if (timing && timing !== '已开始') {
+      return {
+        main: `${shortDateOnly(comp.competition_date)} 开赛`,
+        sub: timing,
+        urgent: false,
+        muted: false,
+        subMuted: false,
+      };
+    }
+  }
+  if (comp.swu_event_date && Number.isFinite(eventTime(comp.swu_event_date))) {
+    const timing = formatEventTiming(comp.swu_event_date, now);
+    if (timing && timing !== '已开始') {
+      return {
+        main: `${shortDateOnly(comp.swu_event_date)} 选拔`,
+        sub: timing,
+        urgent: false,
+        muted: false,
+        subMuted: false,
+      };
+    }
+  }
+  if (comp.status === 'closed') {
+    const pastDdl = comp.swu_deadline || comp.registration_deadline || comp.effective_deadline;
+    return {
+      main: pastDdl ? `${shortDateOnly(pastDdl)} 截止` : formatCompactMonths(comp.typical_months, currentMonth),
+      sub: comp.season_label ? `${comp.season_label} 季已过` : '本季已截止',
+      urgent: false,
+      muted: true,
+      subMuted: true,
+    };
+  }
+
+  const onset = getHistoricalSeasonOnset(comp.typical_months, currentMonth);
+  const cycleRange = formatSeasonRangeList(comp.typical_months, currentMonth);
+  const compactMonths = formatCompactMonths(comp.typical_months, currentMonth);
+  const singleMonth = comp.typical_months.length === 1;
+
+  if (comp.status === 'upcoming') {
+    if (onset) {
+      const main = onset.allYear
+        ? '全年可关注'
+        : onset.distance === 0
+          ? '预计本月启动'
+          : `预计 ${onset.startMonth}月启动`;
+      const sub = singleMonth
+        ? (comp.season_label ? `${comp.season_label} 赛季` : '按往年规律估算')
+        : compactMonths;
+      return { main, sub, urgent: false, muted: false, subMuted: true };
+    }
+    return {
+      main: compactMonths,
+      sub: comp.season_label ? `${comp.season_label} 赛季` : '',
+      urgent: false,
+      muted: false,
+      subMuted: true,
+    };
+  }
+
+  if (comp.status === 'open') {
+    return {
+      main: comp.swu_notices.length > 0 ? '西大已发通知' : '开放报名中',
+      sub: compactMonths,
+      urgent: false,
+      muted: false,
+      subMuted: true,
+    };
+  }
+
+  if (onset) {
+    const main = onset.allYear ? '往年全年开放' : `往年 ${onset.startMonth}月启动`;
+    const sub = singleMonth || onset.allYear
+      ? (comp.season_label ? `${comp.season_label} 赛季` : '')
+      : `赛期 ${cycleRange}`;
+    return { main, sub, urgent: false, muted: true, subMuted: true };
+  }
+  return {
+    main: compactMonths,
+    sub: comp.season_label ? `${comp.season_label} 赛季` : '',
+    urgent: false,
+    muted: true,
+    subMuted: true,
+  };
 }
 
 function shortMonthDay(raw: string | undefined): string {
@@ -870,7 +1055,15 @@ export function matchesCompetitionFilters(
 }
 
 function nextActiveDeadlineTs(comp: CompetitionItem, now: number): number {
-  const candidates = [comp.swu_deadline, comp.registration_deadline, comp.effective_deadline]
+  const rawCandidates: (string | undefined)[] = [comp.swu_deadline, comp.registration_deadline];
+  if (
+    comp.effective_deadline
+    && comp.effective_deadline !== comp.competition_date
+    && comp.effective_deadline !== comp.swu_event_date
+  ) {
+    rawCandidates.push(comp.effective_deadline);
+  }
+  const candidates = rawCandidates
     .map((d) => deadlineTime(d))
     .filter((ts) => Number.isFinite(ts) && ts > now);
   if (candidates.length > 0) return Math.min(...candidates);
@@ -892,6 +1085,27 @@ const STATUS_PRIORITY: Record<CompetitionStatus, number> = {
   closed: 3,
 };
 
+function swuNoticeTier(comp: CompetitionItem): number {
+  if (comp.swu_notices.some((n) => !n.campus_only)) return 2;
+  return comp.swu_notices.length > 0 ? 1 : 0;
+}
+
+function competitionAuthorityRank(comp: CompetitionItem): number {
+  const hasCahe = comp.tags.includes('cahe-84');
+  const hasCeracu = comp.tags.includes('ceracu-28');
+  if (hasCahe && hasCeracu) return 0;
+  if (hasCahe) return 1;
+  if (hasCeracu) return 2;
+  if (
+    comp.tags.includes('swu-campus')
+    || comp.tags.includes('cis-ref')
+    || comp.tags.includes('grad-series')
+  ) {
+    return 3;
+  }
+  return 4;
+}
+
 function latestSwuPublishedTs(comp: CompetitionItem): number {
   let latest = 0;
   for (const n of comp.swu_notices) {
@@ -910,6 +1124,21 @@ export function sortCompetitions(
   const profile = options.profile;
   const useProfileTier = Boolean(options.preferRelated && profile && hasProfile(profile));
   const orderMap = options.catalogOrder;
+  const currentMonth = getShanghaiParts(now).month;
+
+  const historicalFallbackCompare = (a: CompetitionItem, b: CompetitionItem): number => {
+    const onsetDiff = historicalOnsetDistance(a.typical_months, currentMonth)
+      - historicalOnsetDistance(b.typical_months, currentMonth);
+    if (onsetDiff !== 0) return onsetDiff;
+    const swuDiff = swuNoticeTier(b) - swuNoticeTier(a);
+    if (swuDiff !== 0) return swuDiff;
+    const authDiff = competitionAuthorityRank(a) - competitionAuthorityRank(b);
+    if (authDiff !== 0) return authDiff;
+    if (orderMap) {
+      return (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0);
+    }
+    return a.name.localeCompare(b.name, 'zh-CN');
+  };
 
   const baseCompare = (a: CompetitionItem, b: CompetitionItem): number => {
     if (mode === 'deadline') {
@@ -921,9 +1150,11 @@ export function sortCompetitions(
       if (evA !== evB) return evA - evB;
       const stDiff = STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status];
       if (stDiff !== 0) return stDiff;
-    } else if (mode === 'swu') {
-      const pubCountA = a.swu_notices.some((n) => !n.campus_only) ? 2 : a.swu_notices.length > 0 ? 1 : 0;
-      const pubCountB = b.swu_notices.some((n) => !n.campus_only) ? 2 : b.swu_notices.length > 0 ? 1 : 0;
+      return historicalFallbackCompare(a, b);
+    }
+    if (mode === 'swu') {
+      const pubCountA = swuNoticeTier(a);
+      const pubCountB = swuNoticeTier(b);
       if (pubCountA !== pubCountB) return pubCountB - pubCountA;
       const swuDlA = deadlineTime(a.swu_deadline);
       const swuDlB = deadlineTime(b.swu_deadline);
@@ -932,22 +1163,25 @@ export function sortCompetitions(
       if (activeSwuA !== activeSwuB) return activeSwuA - activeSwuB;
       const pubTsDiff = latestSwuPublishedTs(b) - latestSwuPublishedTs(a);
       if (pubTsDiff !== 0) return pubTsDiff;
-      const dlDiff = nextActiveDeadlineTs(a, now) - nextActiveDeadlineTs(b, now);
-      if (dlDiff !== 0) return dlDiff;
-    } else {
-      const stDiff = STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status];
-      if (stDiff !== 0) return stDiff;
       const dlA = nextActiveDeadlineTs(a, now);
       const dlB = nextActiveDeadlineTs(b, now);
       if (dlA !== dlB) return dlA - dlB;
-      const swuA = a.swu_notices.length > 0 ? 1 : 0;
-      const swuB = b.swu_notices.length > 0 ? 1 : 0;
-      if (swuA !== swuB) return swuB - swuA;
+      const evA = nextActiveEventTs(a, now);
+      const evB = nextActiveEventTs(b, now);
+      if (evA !== evB) return evA - evB;
+      const stDiff = STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status];
+      if (stDiff !== 0) return stDiff;
+      return historicalFallbackCompare(a, b);
     }
-    if (orderMap) {
-      return (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0);
-    }
-    return a.name.localeCompare(b.name, 'zh-CN');
+    const stDiff = STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status];
+    if (stDiff !== 0) return stDiff;
+    const dlA = nextActiveDeadlineTs(a, now);
+    const dlB = nextActiveDeadlineTs(b, now);
+    if (dlA !== dlB) return dlA - dlB;
+    const evA = nextActiveEventTs(a, now);
+    const evB = nextActiveEventTs(b, now);
+    if (evA !== evB) return evA - evB;
+    return historicalFallbackCompare(a, b);
   };
 
   return [...items].sort((a, b) => {
@@ -1781,71 +2015,8 @@ function initCompetitionsPage() {
     return li;
   }
 
-  function resolvePrimarySchedule(comp: CompetitionItem, now: number): { main: string; sub: string; urgent: boolean; muted: boolean } {
-    if (comp.swu_deadline && Number.isFinite(deadlineTime(comp.swu_deadline))) {
-      const info = formatDeadlineCountdown(comp.swu_deadline, now);
-      if (!info.expired) {
-        return {
-          main: `${shortDateOnly(comp.swu_deadline)} 截止`,
-          sub: `校内 · ${info.countdown}`,
-          urgent: info.urgent,
-          muted: false,
-        };
-      }
-    }
-    if (comp.registration_deadline && Number.isFinite(deadlineTime(comp.registration_deadline))) {
-      const info = formatDeadlineCountdown(comp.registration_deadline, now);
-      if (!info.expired) {
-        return {
-          main: `${shortDateOnly(comp.registration_deadline)} 截止`,
-          sub: info.countdown,
-          urgent: info.urgent,
-          muted: false,
-        };
-      }
-    }
-    if (comp.competition_date && Number.isFinite(eventTime(comp.competition_date))) {
-      const timing = formatEventTiming(comp.competition_date, now);
-      if (timing && timing !== '已开始') {
-        return {
-          main: `${shortDateOnly(comp.competition_date)} 开赛`,
-          sub: timing,
-          urgent: false,
-          muted: false,
-        };
-      }
-    }
-    if (comp.swu_event_date && Number.isFinite(eventTime(comp.swu_event_date))) {
-      const timing = formatEventTiming(comp.swu_event_date, now);
-      if (timing && timing !== '已开始') {
-        return {
-          main: `${shortDateOnly(comp.swu_event_date)} 选拔`,
-          sub: timing,
-          urgent: false,
-          muted: false,
-        };
-      }
-    }
-    if (comp.status === 'closed') {
-      const pastDdl = comp.swu_deadline || comp.registration_deadline || comp.effective_deadline;
-      return {
-        main: pastDdl ? `${shortDateOnly(pastDdl)} 截止` : formatCompactMonths(comp.typical_months),
-        sub: comp.season_label ? `${comp.season_label} 季已过` : '本季已截止',
-        urgent: false,
-        muted: true,
-      };
-    }
-
-    const months = formatCompactMonths(comp.typical_months);
-    const sub = comp.swu_notices.length > 0
-      ? '西大已发通知'
-      : comp.season_label
-        ? `${comp.season_label} 赛季`
-        : '';
-    return { main: months, sub, urgent: false, muted: comp.status === 'seasonal' };
-  }
-
   function createCompetitionRow(comp: CompetitionItem, now: number, rowIdx: number): HTMLElement {
+    const currentMonth = getShanghaiParts(now).month;
     const row = document.createElement('article');
     row.className = `comp-row status-${comp.status}`;
     row.setAttribute('role', 'listitem');
@@ -1884,7 +2055,7 @@ function initCompetitionsPage() {
       const dateSub = document.createElement('div');
       dateSub.className = sched.urgent
         ? 'comp-row-subdate is-urgent'
-        : sched.muted
+        : sched.subMuted
           ? 'comp-row-subdate is-muted'
           : 'comp-row-subdate';
       dateSub.textContent = sched.sub;
@@ -2174,7 +2345,7 @@ function initCompetitionsPage() {
     if (comp.typical_months.length > 0 || scheduleNodes.length === 0) {
       scheduleNodes.push({
         label: '常规赛期',
-        value: `${formatTypicalMonths(comp.typical_months)}${comp.season_label ? ` · ${comp.season_label} 赛季` : ''}`,
+        value: `${formatTypicalMonths(comp.typical_months, currentMonth)}${comp.season_label ? ` · ${comp.season_label} 赛季` : ''}`,
         tone: 'seasonal',
       });
     }
@@ -2253,10 +2424,29 @@ function initCompetitionsPage() {
       return;
     }
 
-    const groups: { key: string; title: string; items: CompetitionItem[] }[] = [
-      { key: 'open', title: '正在报名与近期可关注', items: sorted.filter((c) => c.status === 'open') },
-      { key: 'upcoming', title: '即将进入赛季', items: sorted.filter((c) => c.status === 'upcoming') },
-      { key: 'seasonal', title: '常规年度目录（按赛季参考）', items: sorted.filter((c) => c.status === 'seasonal' || c.status === 'closed') },
+    const seasonalItems = sorted.filter((c) => c.status === 'seasonal' || c.status === 'closed');
+    const hasClosedInSeasonal = seasonalItems.some((c) => c.status === 'closed');
+    const groups: { key: string; title: string; subtitle: string; items: CompetitionItem[] }[] = [
+      {
+        key: 'open',
+        title: '正在报名与近期可关注',
+        subtitle: '按截止时间从近到远排序',
+        items: sorted.filter((c) => c.status === 'open'),
+      },
+      {
+        key: 'upcoming',
+        title: '即将进入赛季',
+        subtitle: '按确切赛程与历史启动月份从近到远排序',
+        items: sorted.filter((c) => c.status === 'upcoming'),
+      },
+      {
+        key: 'seasonal',
+        title: '常规年度目录',
+        subtitle: hasClosedInSeasonal
+          ? '按历史启动月份从近到远排序 · 已截止赛事置底'
+          : '按历史启动月份从近到远排序',
+        items: seasonalItems,
+      },
     ];
 
     const nodes: HTMLElement[] = [];
@@ -2268,13 +2458,19 @@ function initCompetitionsPage() {
 
       const header = document.createElement('div');
       header.className = 'comp-group-header';
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'comp-group-title-wrap';
       const titleEl = document.createElement('h3');
       titleEl.className = 'comp-group-title';
       titleEl.textContent = group.title;
+      const subtitleEl = document.createElement('span');
+      subtitleEl.className = 'comp-group-subtitle';
+      subtitleEl.textContent = group.subtitle;
+      titleWrap.append(titleEl, subtitleEl);
       const countEl = document.createElement('span');
       countEl.className = 'comp-group-count';
       countEl.textContent = `${group.items.length} 项`;
-      header.append(titleEl, countEl);
+      header.append(titleWrap, countEl);
 
       const rowsWrap = document.createElement('div');
       rowsWrap.className = 'comp-group-rows';

@@ -3298,12 +3298,26 @@ input[type="search"]::-webkit-search-cancel-button {
   border-bottom: 1px solid var(--border-strong);
 }
 
+.comp-group-title-wrap {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  min-width: 0;
+}
+
 .comp-group-title {
   margin: 0;
   font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--ink-secondary);
+}
+
+.comp-group-subtitle {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--ink-muted);
 }
 
 .comp-ledger-group.is-open .comp-group-title {
@@ -3315,6 +3329,7 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 
 .comp-group-count {
+  flex-shrink: 0;
   font-size: 12px;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;

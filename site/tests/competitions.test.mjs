@@ -4,13 +4,18 @@ import test from 'node:test';
 import {
   buildSpotlightItems,
   extractCompetitionCalendarEvents,
+  formatCompactMonths,
   formatDeadlineCountdown,
   formatTypicalMonths,
+  getHistoricalSeasonOnset,
   hasUpcomingDeadlineWithinDays,
+  historicalOnsetDistance,
+  historicalSeasonBlocks,
   matchCompetitionProfile,
   matchesCompetitionFilters,
   matchesCompetitionSearch,
   parseCompetitionsPayload,
+  resolvePrimarySchedule,
   safeExternalUrl,
   sortCompetitions,
 } from '../src/scripts/competitions.ts';
@@ -352,4 +357,133 @@ test('active status filter and buildSpotlightItems prioritize open, SWU notices,
   assert.match(restrictedSpot[0].sourceText, /校内限定/);
   assert.doesNotMatch(restrictedSpot[0].sourceText, /2026-12-25|SECRET_SHOULD_NOT_APPEAR/);
   assert.doesNotMatch(restrictedSpot[0].dateText, /剩/);
+});
+
+test('historical season circular blocks, formatting, schedule cues, and monotonic sorting', () => {
+  // Circular block merging and year-wrap formatting
+  const fwwbBlocks = historicalSeasonBlocks([12, 1, 2, 3, 4, 5]);
+  assert.equal(fwwbBlocks.length, 1);
+  assert.equal(fwwbBlocks[0].start, 12);
+  assert.equal(fwwbBlocks[0].end, 5);
+  assert.equal(fwwbBlocks[0].wraps, true);
+
+  assert.equal(formatTypicalMonths([12, 1, 2, 3, 4, 5]), '往年多在 12月–次年5月');
+  assert.equal(formatCompactMonths([12, 1, 2, 3, 4, 5], 12), '往年 12月–次年5月');
+  assert.equal(formatCompactMonths([3, 4, 11, 12], 12), '往年 3–4月、11–12月');
+  assert.equal(formatCompactMonths([3, 4, 11, 12], 8), '往年 11–12月、3–4月');
+  assert.equal(formatCompactMonths([10, 11, 12, 4, 5, 6], 12), '往年 4–6月、10–12月');
+  assert.equal(formatCompactMonths([10, 11, 12, 4, 5, 6], 8), '往年 10–12月、4–6月');
+  assert.equal(formatCompactMonths([9, 10, 11, 12], 12), '往年 9–12月');
+
+  assert.deepEqual(
+    { d: getHistoricalSeasonOnset([12, 1, 2, 3, 4, 5], 12)?.distance, s: getHistoricalSeasonOnset([12, 1, 2, 3, 4, 5], 12)?.startMonth },
+    { d: 0, s: 12 },
+  );
+  assert.equal(historicalOnsetDistance([9, 10, 11, 12], 12), 9);
+  assert.equal(historicalOnsetDistance([10, 11, 12, 4, 5, 6], 12), 4);
+  assert.equal(historicalOnsetDistance([], 12), 12);
+
+  // Build scrambled upcoming + seasonal fixture on 2026-12-18 (Dec)
+  const makeComp = (id, status, typical_months, extra = {}) => ({
+    id,
+    name: id,
+    aliases: [],
+    track: 'algorithm',
+    organizer: '组委会',
+    official_url: `https://example.org/${id}`,
+    tags: [],
+    audiences: ['undergrad'],
+    colleges: [],
+    typical_months,
+    summary: '',
+    status,
+    confidence: 'catalog_fallback',
+    swu_notices: [],
+    ...extra,
+  });
+
+  const decNow = Date.parse('2026-12-18T10:00:00+08:00');
+  const upcomingScrambled = [
+    makeComp('tipdm-teddy', 'upcoming', [2, 3, 4], { tags: ['ceracu-28'] }),
+    makeComp('mcm-icm', 'upcoming', [1, 2], { tags: ['cis-ref'] }),
+    makeComp('univ-ic', 'upcoming', [1, 2, 3, 4, 7, 8], { tags: ['cahe-84'] }),
+    makeComp('fwwb', 'upcoming', [12, 1, 2, 3, 4, 5], { tags: ['cahe-84', 'ceracu-28'] }),
+    makeComp('confirmed-event', 'upcoming', [5, 6], { competition_date: '2027-02-10', effective_deadline: '2027-02-10' }),
+  ];
+  const seasonalScrambled = [
+    makeComp('icpc', 'seasonal', [9, 10, 11, 12], { tags: ['cahe-84', 'ceracu-28'] }),
+    makeComp('cumcm', 'seasonal', [5, 6, 7, 9], { tags: ['cahe-84'] }),
+    makeComp('lanqiao', 'seasonal', [10, 11, 12, 4, 5, 6], { tags: ['cahe-84', 'ceracu-28'] }),
+    makeComp('sw-innovation', 'seasonal', [11, 12, 3, 4, 5], { tags: ['ceracu-28'] }),
+    makeComp('swu-hanhong-cup', 'seasonal', [3, 4, 11, 12], {
+      tags: ['swu-campus'],
+      swu_notices: [{ id: 'n1', title: '含弘杯通知', published_at: '2026-10-31', source_name: '校团委', url: 'https://gqt.swu.edu.cn/1', campus_only: false, notice_kind: 'upcoming' }],
+    }),
+    makeComp('aic-global', 'seasonal', [6, 7, 8, 9, 10, 11], { tags: ['cahe-84', 'ceracu-28'] }),
+  ];
+
+  // Reverse catalogOrder to ensure sorting does NOT fall through to YAML order
+  const all = [...seasonalScrambled, ...upcomingScrambled];
+  const catalogOrder = new Map(all.map((c, idx) => [c.id, idx]));
+
+  for (const mode of ['recommended', 'deadline']) {
+    const sorted = sortCompetitions(all, mode, decNow, { catalogOrder });
+    const sortedUpcoming = sorted.filter((c) => c.status === 'upcoming');
+    const sortedSeasonal = sorted.filter((c) => c.status === 'seasonal');
+    assert.deepEqual(
+      sortedUpcoming.map((c) => c.id),
+      ['confirmed-event', 'fwwb', 'univ-ic', 'mcm-icm', 'tipdm-teddy'],
+      `mode=${mode} upcoming`,
+    );
+    assert.deepEqual(
+      sortedSeasonal.map((c) => c.id),
+      ['swu-hanhong-cup', 'sw-innovation', 'lanqiao', 'cumcm', 'aic-global', 'icpc'],
+      `mode=${mode} seasonal`,
+    );
+  }
+
+  // SWU mode puts SWU notice first, then sorts remaining dateless items chronologically
+  const bySwu = sortCompetitions(all, 'swu', decNow, { catalogOrder });
+  assert.equal(bySwu[0].id, 'swu-hanhong-cup');
+  const bySwuDatelessSeasonal = bySwu.slice(1).filter((c) => c.status === 'seasonal');
+  assert.deepEqual(
+    bySwuDatelessSeasonal.map((c) => c.id),
+    ['sw-innovation', 'lanqiao', 'cumcm', 'aic-global', 'icpc'],
+  );
+
+  // Mid-year (2026-06-15): June -> September -> December -> March -> May (single block [5..8] started last month)
+  const junNow = Date.parse('2026-06-15T10:00:00+08:00');
+  const midYearItems = [
+    makeComp('m5', 'seasonal', [5, 6, 7, 8]),
+    makeComp('m3', 'seasonal', [3, 4]),
+    makeComp('m9', 'seasonal', [9, 10, 11, 12]),
+    makeComp('m12', 'seasonal', [12, 1, 2, 3, 4, 5]),
+    makeComp('m6', 'seasonal', [6, 7, 8]),
+  ];
+  assert.deepEqual(
+    sortCompetitions(midYearItems, 'recommended', junNow).map((c) => c.id),
+    ['m6', 'm9', 'm12', 'm3', 'm5'],
+  );
+
+  // Left timetable column cues reflect exact chronological onset
+  assert.deepEqual(
+    { main: resolvePrimarySchedule(upcomingScrambled[3], decNow).main, sub: resolvePrimarySchedule(upcomingScrambled[3], decNow).sub },
+    { main: '预计本月启动', sub: '往年 12月–次年5月' },
+  );
+  assert.deepEqual(
+    { main: resolvePrimarySchedule(upcomingScrambled[1], decNow).main, sub: resolvePrimarySchedule(upcomingScrambled[1], decNow).sub },
+    { main: '预计 1月启动', sub: '往年 1–2月' },
+  );
+  assert.deepEqual(
+    { main: resolvePrimarySchedule(upcomingScrambled[0], decNow).main, sub: resolvePrimarySchedule(upcomingScrambled[0], decNow).sub },
+    { main: '预计 2月启动', sub: '往年 2–4月' },
+  );
+  assert.deepEqual(
+    { main: resolvePrimarySchedule(seasonalScrambled[4], decNow).main, sub: resolvePrimarySchedule(seasonalScrambled[4], decNow).sub },
+    { main: '往年 3月启动', sub: '赛期 3–4月、11–12月' },
+  );
+  assert.deepEqual(
+    { main: resolvePrimarySchedule(seasonalScrambled[0], decNow).main, sub: resolvePrimarySchedule(seasonalScrambled[0], decNow).sub },
+    { main: '往年 9月启动', sub: '赛期 9–12月' },
+  );
 });

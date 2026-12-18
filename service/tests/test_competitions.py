@@ -23,6 +23,8 @@ from swu_notice.competitions import (
     TRACK_IDS,
     build_competitions_payload,
     competitions_calendar,
+    historical_onset_info,
+    historical_season_blocks,
     load_catalog,
     match_notice_to_competitions,
     safe_https_url,
@@ -364,6 +366,81 @@ class CompetitionsCatalogAndAssemblerTests(unittest.TestCase):
         self.assertIn(b"UID:comp-both-future-reg-ddl@swu-notice", ics_bytes)
         self.assertIn(b"UID:comp-both-future-event@swu-notice", ics_bytes)
         self.assertTrue(all(len(line) <= 75 for line in ics_bytes.split(b"\r\n")))
+
+    def test_historical_season_circular_windowing_and_monotonic_sort_december_and_midyear(self):
+        # Circular contiguous block merging
+        self.assertEqual([(12, 5, True)], historical_season_blocks([12, 1, 2, 3, 4, 5]))
+        self.assertEqual([(4, 6, False), (10, 12, False)], historical_season_blocks([10, 11, 12, 4, 5, 6]))
+        self.assertEqual([(9, 12, False)], historical_season_blocks([9, 10, 11, 12]))
+        self.assertEqual([(11, 2, True), (6, 7, False)], historical_season_blocks([11, 12, 1, 2, 6, 7]))
+        self.assertEqual((0, 12), historical_onset_info([12, 1, 2, 3, 4, 5], 12))
+        self.assertEqual((9, 9), historical_onset_info([9, 10, 11, 12], 12))
+        self.assertEqual((4, 4), historical_onset_info([10, 11, 12, 4, 5, 6], 12))
+        self.assertEqual((2, 10), historical_onset_info([10, 11, 12, 4, 5, 6], 8))
+
+        # December year-wrap (2026-12-18) against the full 68-entry catalog without live overrides
+        dec_now = datetime(2026, 12, 18, 10, 0, tzinfo=SHANGHAI)
+        dec_payload = build_competitions_payload(self.catalog, [], {}, instant=dec_now)
+        dec_upcoming = [c for c in dec_payload["competitions"] if c["status"] == "upcoming"]
+        dec_seasonal = [c for c in dec_payload["competitions"] if c["status"] == "seasonal"]
+
+        # Exact upcoming set: Dec -> Jan (CAHE-84 then cis-ref) -> Feb; zero autumn tail-end leaks
+        self.assertEqual(
+            ["fwwb", "univ-ic", "datang-cup", "milan-design-week", "mcm-icm", "tipdm-teddy"],
+            [c["id"] for c in dec_upcoming],
+        )
+        upcoming_dists = [historical_onset_info(c["typical_months"], 12)[0] for c in dec_upcoming]
+        self.assertEqual([0, 1, 1, 1, 1, 2], upcoming_dists)
+
+        # Autumn tail-end contests (9-12) and closing blocks (10-12, 11-12) must NOT be upcoming in Dec
+        dec_by_id = {c["id"]: c for c in dec_payload["competitions"]}
+        for excluded_id in ("icpc", "wutong-bigdata", "nccc", "h3c-cup", "lanqiao", "swu-hanhong-cup", "sw-innovation"):
+            self.assertEqual("seasonal", dec_by_id[excluded_id]["status"], excluded_id)
+
+        # Seasonal entries sort strictly monotonically by onset distance (3..11)
+        seasonal_dists = [historical_onset_info(c["typical_months"], 12)[0] for c in dec_seasonal]
+        self.assertEqual(sorted(seasonal_dists), seasonal_dists)
+        self.assertGreaterEqual(seasonal_dists[0], 3)
+
+        # Mid-year (2026-06-15): June starts (0) -> July (1) -> August (2), and April-started blocks are seasonal
+        jun_now = datetime(2026, 6, 15, 10, 0, tzinfo=SHANGHAI)
+        jun_payload = build_competitions_payload(self.catalog, [], {}, instant=jun_now)
+        jun_by_id = {c["id"]: c for c in jun_payload["competitions"]}
+        self.assertEqual("upcoming", jun_by_id["aic-global"]["status"])
+        self.assertEqual("upcoming", jun_by_id["fltrp-etic"]["status"])
+        self.assertEqual("seasonal", jun_by_id["cnsoftbei"]["status"])  # [4..8] started in April, not upcoming in June
+        self.assertEqual("seasonal", jun_by_id["icpc"]["status"])  # [9..12] starts in Sep (dist 3)
+
+        for status_group in ("upcoming", "seasonal"):
+            group_items = [c for c in jun_payload["competitions"] if c["status"] == status_group]
+            dists = [historical_onset_info(c["typical_months"], 6)[0] for c in group_items]
+            self.assertEqual(sorted(dists), dists, status_group)
+            if status_group == "upcoming":
+                self.assertTrue(all(d <= 2 for d in dists))
+            else:
+                self.assertTrue(all(d >= 3 for d in dists))
+
+        # Month-end Jan 31 check: circular month math never skips February (unlike +30 days)
+        jan31_now = datetime(2026, 1, 31, 10, 0, tzinfo=SHANGHAI)
+        jan31_payload = build_competitions_payload(self.catalog, [], {}, instant=jan31_now)
+        jan31_by_id = {c["id"]: c for c in jan31_payload["competitions"]}
+        self.assertEqual("upcoming", jan31_by_id["tipdm-teddy"]["status"])  # [2, 3, 4] starts in Feb (dist 1)
+        self.assertEqual("upcoming", jan31_by_id["c4-gplt"]["status"])  # [3, 4] starts in Mar (dist 2)
+        self.assertEqual("seasonal", jan31_by_id["cnsoftbei"]["status"])  # [4..8] starts in Apr (dist 3)
+
+        # Within the same onset distance, SWU public notice outranks authority without breaking month monotonicity
+        hanhong_row = {
+            "id": "n-hanhong", "title": "关于组织开展西南大学第十届“含弘杯”学生课外学术科技作品竞赛的通知",
+            "body_text": "", "published_at": "2026-10-31", "source_id": "swu-main", "source_name": "西南大学",
+            "source_type": "school", "college": None, "url": "https://www.swu.edu.cn/info/1/999.htm",
+            "visibility": "public", "detail_pending": 0, "notice_kind": "upcoming",
+            "deadline": None, "event_date": None, "summary": "校内通知",
+        }
+        with_swu = build_competitions_payload(self.catalog, [hanhong_row], {}, instant=dec_now)
+        seasonal_with_swu = [c for c in with_swu["competitions"] if c["status"] == "seasonal"]
+        self.assertEqual("swu-hanhong-cup", seasonal_with_swu[0]["id"])
+        dists_with_swu = [historical_onset_info(c["typical_months"], 12)[0] for c in seasonal_with_swu]
+        self.assertEqual(sorted(dists_with_swu), dists_with_swu)
 
 
 class CompetitionFetcherAndCliTests(unittest.TestCase):

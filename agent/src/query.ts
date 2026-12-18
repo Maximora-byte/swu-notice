@@ -330,6 +330,39 @@ function sanitizeOutputSwuNotice(notice: CompetitionSwuNotice, now: number): Out
   return out;
 }
 
+function historicalOnsetDistance(months: readonly number[], currentMonth: number): number {
+  if (!Number.isInteger(currentMonth) || currentMonth < 1 || currentMonth > 12) return 12;
+  const valid = [...new Set(months.filter((m) => Number.isInteger(m) && m >= 1 && m <= 12))].sort((a, b) => a - b);
+  if (valid.length === 0) return 12;
+  if (valid.length === 12) return 0;
+  const runs: number[][] = [];
+  for (const m of valid) {
+    const prev = runs[runs.length - 1];
+    if (prev && prev[prev.length - 1] + 1 === m) prev.push(m);
+    else runs.push([m]);
+  }
+  const starts =
+    runs.length > 1 && runs[0][0] === 1 && runs[runs.length - 1][runs[runs.length - 1].length - 1] === 12
+      ? [runs[runs.length - 1][0], ...runs.slice(1, -1).map((r) => r[0])]
+      : runs.map((r) => r[0]);
+  return Math.min(...starts.map((start) => (start - currentMonth + 12) % 12));
+}
+
+function competitionSwuTier(item: CompetitionResultItem): number {
+  if (item.swu_notices.some((n) => !n.campus_only)) return 2;
+  return item.swu_notices.length > 0 ? 1 : 0;
+}
+
+function competitionAuthorityRank(tags: readonly string[]): number {
+  const hasCahe = tags.includes('cahe-84');
+  const hasCeracu = tags.includes('ceracu-28');
+  if (hasCahe && hasCeracu) return 0;
+  if (hasCahe) return 1;
+  if (hasCeracu) return 2;
+  if (tags.includes('swu-campus') || tags.includes('cis-ref') || tags.includes('grad-series')) return 3;
+  return 4;
+}
+
 function competitionSchedule(item: CompetitionItem, now: number): { target?: number; countdown?: string } {
   const effective = deadlineTime(item.effective_deadline ?? undefined);
   if (Number.isFinite(effective) && effective >= now) {
@@ -487,6 +520,7 @@ export function listCompetitions(data: CompetitionsSnapshot, p: CompetitionsQuer
     ranked.push({ item: resultItem, target: schedule.target, index });
   }
 
+  const currentMonth = getShanghaiParts(now).month;
   ranked.sort((a, b) => {
     if (user) {
       const scoreDiff = (b.item.match?.score ?? 0) - (a.item.match?.score ?? 0);
@@ -497,8 +531,14 @@ export function listCompetitions(data: CompetitionsSnapshot, p: CompetitionsQuer
     const targetA = a.target ?? Infinity;
     const targetB = b.target ?? Infinity;
     if (targetA !== targetB) return targetA - targetB;
-    const swuDiff = (b.item.swu_notices.length > 0 ? 1 : 0) - (a.item.swu_notices.length > 0 ? 1 : 0);
+    const onsetDiff =
+      historicalOnsetDistance(a.item.typical_months, currentMonth) -
+      historicalOnsetDistance(b.item.typical_months, currentMonth);
+    if (onsetDiff !== 0) return onsetDiff;
+    const swuDiff = competitionSwuTier(b.item) - competitionSwuTier(a.item);
     if (swuDiff !== 0) return swuDiff;
+    const authDiff = competitionAuthorityRank(a.item.tags) - competitionAuthorityRank(b.item.tags);
+    if (authDiff !== 0) return authDiff;
     const confDiff = CONFIDENCE_RANK[a.item.confidence] - CONFIDENCE_RANK[b.item.confidence];
     if (confDiff !== 0) return confDiff;
     return a.index - b.index;
