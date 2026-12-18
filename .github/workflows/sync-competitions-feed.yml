@@ -1,0 +1,106 @@
+name: Sync SWU competitions official feed
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Crawl and validate official-schedules.json without uploading to Cloudflare R2
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-competitions-feed
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Crawl, validate, and publish competitions feed
+    if: github.event_name == 'workflow_dispatch' || vars.CLOUDFLARE_ACCOUNT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13.18'
+          cache: pip
+          cache-dependency-path: service/requirements.txt
+
+      - name: Install swu-notice dependencies
+        run: python -m pip install --disable-pip-version-check -r service/requirements.txt
+
+      - name: Download previous official-schedules.json seed (if available)
+        shell: bash
+        env:
+          COMPETITION_FEED_URL: ${{ vars.COMPETITION_FEED_URL }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ENDPOINT_URL: ${{ vars.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ vars.R2_COMPETITIONS_BUCKET || vars.R2_BUCKET }}
+          R2_OBJECT_KEY: feeds/swu-competitions/official-schedules.json
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_COMPETITIONS_ACCESS_KEY_ID || secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_COMPETITIONS_SECRET_ACCESS_KEY || secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          python deploy/swu-competitions-worker/r2_feed.py \
+            download-seed --output /tmp/prev-schedules.json
+
+      - name: Crawl official competition schedules and export feed
+        working-directory: service
+        shell: bash
+        env:
+          SWU_NOTICE_CONFIG_DIR: ${{ github.workspace }}/service/config
+          DATA_DIR: /tmp/swu-competitions-data
+          PUBLIC_DIR: /tmp/swu-competitions-public
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          COMPETITION_AI_BASE_URL: ${{ vars.COMPETITION_AI_BASE_URL }}
+          COMPETITION_AI_API_KEY: ${{ secrets.COMPETITION_AI_API_KEY }}
+          COMPETITION_AI_MODEL: ${{ vars.COMPETITION_AI_MODEL }}
+          COMPETITION_AI_BATCH: ${{ vars.COMPETITION_AI_BATCH || '15' }}
+          CLIST_USERNAME: ${{ secrets.CLIST_USERNAME || vars.CLIST_USERNAME }}
+          CLIST_API_KEY: ${{ secrets.CLIST_API_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$DATA_DIR" "$PUBLIC_DIR"
+
+          if [[ -n "${COMPETITION_AI_API_KEY}" && -z "${COMPETITION_AI_BASE_URL}" && -n "${CLOUDFLARE_ACCOUNT_ID}" ]]; then
+            export COMPETITION_AI_BASE_URL="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1"
+            export COMPETITION_AI_MODEL="${COMPETITION_AI_MODEL:-@cf/meta/llama-3.1-8b-instruct-fast}"
+          fi
+
+          args=(--export-feed /tmp/official-schedules.json --no-mail)
+          if [[ -s /tmp/prev-schedules.json ]]; then
+            args+=(--seed-feed /tmp/prev-schedules.json)
+          fi
+
+          python -m swu_notice sync-competitions "${args[@]}"
+
+      - name: Validate official-schedules.json schema
+        shell: bash
+        run: |
+          python deploy/swu-competitions-worker/r2_feed.py \
+            validate --input /tmp/official-schedules.json
+
+      - name: Upload official-schedules.json to Cloudflare R2
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ENDPOINT_URL: ${{ vars.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ vars.R2_COMPETITIONS_BUCKET || vars.R2_BUCKET }}
+          R2_OBJECT_KEY: feeds/swu-competitions/official-schedules.json
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_COMPETITIONS_ACCESS_KEY_ID || secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_COMPETITIONS_SECRET_ACCESS_KEY || secrets.R2_SECRET_ACCESS_KEY }}
+          DRY_RUN: ${{ inputs.dry_run == true }}
+        run: |
+          set -euo pipefail
+          upload_args=(upload --input /tmp/official-schedules.json)
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            upload_args+=(--dry-run)
+          fi
+          python deploy/swu-competitions-worker/r2_feed.py "${upload_args[@]}"
