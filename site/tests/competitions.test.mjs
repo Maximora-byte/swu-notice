@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
+  buildSpotlightItems,
   extractCompetitionCalendarEvents,
   formatDeadlineCountdown,
   formatTypicalMonths,
@@ -281,4 +282,74 @@ test('calendar extraction, countdowns, and typical month formatting respect Shan
   assert.equal(formatTypicalMonths([1, 2]), '往年多在 1–2月');
   assert.equal(formatTypicalMonths([3, 4, 5, 8]), '往年多在 3–5月、8月');
   assert.equal(formatTypicalMonths([]), '具体时间请关注官网');
+});
+
+test('active status filter and buildSpotlightItems prioritize open, SWU notices, and campus extras with redaction', () => {
+  const activeOnly = sample.competitions.filter((c) =>
+    matchesCompetitionFilters(
+      c,
+      {
+        query: '',
+        track: 'all',
+        tag: '',
+        status: 'active',
+        hasSwuNotice: false,
+        deadlineWithin30d: false,
+        relatedOnly: false,
+      },
+      [],
+      {},
+      trackLabels,
+      tagLabels,
+      now,
+    ),
+  );
+  assert.equal(activeOnly.length, sample.stats.open_or_upcoming);
+  assert.ok(activeOnly.every((c) => c.status === 'open' || c.status === 'upcoming'));
+
+  const spotlight = buildSpotlightItems(sample.competitions, sample.campus_extras, now);
+  assert.ok(spotlight.length > 0);
+  // No duplicate competition entries
+  const ids = spotlight.map((item) => item.id);
+  assert.equal(new Set(ids).size, ids.length);
+  // Open items appear before campus extras
+  const firstExtraIdx = spotlight.findIndex((item) => item.kind === 'campus_extra');
+  const lastOpenIdx = spotlight.reduce((acc, item, idx) => (item.kind === 'open' ? idx : acc), -1);
+  if (firstExtraIdx >= 0 && lastOpenIdx >= 0) {
+    assert.ok(lastOpenIdx < firstExtraIdx);
+  }
+
+  // Strict campus_only redaction in spotlight items
+  const restrictedPayload = parseCompetitionsPayload({
+    schema_version: 1,
+    competitions: [
+      {
+        id: 'campus-only-comp',
+        name: '校内限定测试赛',
+        track: 'security',
+        organizer: '测试',
+        official_url: 'https://example.org/test',
+        status: 'upcoming',
+        swu_notices: [
+          {
+            id: 'r1',
+            title: '校内限定通知标题',
+            published_at: '2026-12-15',
+            source_name: '校内办公网',
+            url: 'https://www.swu.edu.cn/r1',
+            campus_only: true,
+            deadline: '2026-12-25',
+            summary: 'SECRET_SHOULD_NOT_APPEAR',
+          },
+        ],
+      },
+    ],
+    campus_extras: [],
+  }, now);
+  const restrictedSpot = buildSpotlightItems(restrictedPayload.competitions, [], now);
+  assert.equal(restrictedSpot.length, 1);
+  assert.equal(restrictedSpot[0].campusOnly, true);
+  assert.match(restrictedSpot[0].sourceText, /校内限定/);
+  assert.doesNotMatch(restrictedSpot[0].sourceText, /2026-12-25|SECRET_SHOULD_NOT_APPEAR/);
+  assert.doesNotMatch(restrictedSpot[0].dateText, /剩/);
 });

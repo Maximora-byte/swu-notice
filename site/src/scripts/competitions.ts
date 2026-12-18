@@ -12,7 +12,7 @@ export type CompetitionStatus = 'open' | 'upcoming' | 'seasonal' | 'closed';
 export type CompetitionConfidence = 'swu_official' | 'official_site' | 'catalog_fallback';
 export type CompetitionAudience = 'undergrad' | 'master' | 'phd';
 export type CompetitionSortMode = 'deadline' | 'swu' | 'recommended';
-export type CompetitionStatusFilter = 'all' | 'open' | 'upcoming' | 'seasonal';
+export type CompetitionStatusFilter = 'all' | 'active' | 'open' | 'upcoming' | 'seasonal';
 export type CompetitionViewMode = 'list' | 'calendar';
 export type CompetitionScheduleFilter = 'all' | 'deadline' | 'event';
 
@@ -144,7 +144,21 @@ export type CompetitionCalendarEvent = {
   extra?: CampusExtraNotice;
 };
 
+export type SpotlightItem = {
+  id: string;
+  kind: 'open' | 'swu' | 'campus_extra';
+  label: string;
+  tone: 'open' | 'swu' | 'campus';
+  title: string;
+  url: string;
+  dateText: string;
+  dateUrgent: boolean;
+  sourceText: string;
+  campusOnly: boolean;
+};
+
 const DAY_MS = 24 * 60 * 60 * 1000;
+const SPOTLIGHT_INITIAL_COUNT = 6;
 const CIS_COLLEGE = '计算机与信息科学学院 / 软件学院';
 const COMPUTING_TRACKS = new Set([
   'algorithm',
@@ -169,6 +183,17 @@ export const DEFAULT_TRACKS: readonly LabeledOption[] = [
   { id: 'general-academic', label: '跨学科通用白名单' },
 ];
 
+export const SHORT_TRACK_LABELS: Readonly<Record<string, string>> = {
+  innovation: '创新创业',
+  algorithm: '算法编程',
+  'math-data': '数模数据',
+  software: '软件应用',
+  'ai-robotics': 'AI 机器人',
+  'systems-hardware': '硬件系统',
+  security: '信息安全',
+  'general-academic': '跨学科',
+};
+
 export const DEFAULT_TAGS: readonly LabeledOption[] = [
   { id: 'cahe-84', label: '高教学会白名单' },
   { id: 'ceracu-28', label: '计算机竞赛指数' },
@@ -178,11 +203,20 @@ export const DEFAULT_TAGS: readonly LabeledOption[] = [
   { id: 'beginner', label: '新手友好' },
 ];
 
+export const SHORT_TAG_LABELS: Readonly<Record<string, string>> = {
+  'cahe-84': '高教学会白名单',
+  'ceracu-28': '计算机竞赛指数',
+  'cis-ref': '计信/软件参考',
+  'grad-series': '研究生',
+  'swu-campus': '西大校赛',
+  beginner: '新手友好',
+};
+
 export const STATUS_LABELS: Record<CompetitionStatus, string> = {
   open: '报名中',
-  upcoming: '即将到来',
-  seasonal: '往年周期',
-  closed: '本季已截止',
+  upcoming: '即将开赛',
+  seasonal: '常规周期',
+  closed: '已截止',
 };
 
 export const CONFIDENCE_LABELS: Record<CompetitionConfidence, string> = {
@@ -450,7 +484,6 @@ export function formatTypicalMonths(months: readonly number[]): string {
   const valid = [...new Set(months.filter((m) => Number.isInteger(m) && m >= 1 && m <= 12))];
   if (valid.length === 0) return '具体时间请关注官网';
   if (valid.length === 1) return `往年多在 ${valid[0]} 月`;
-  // Group consecutive runs (preserving year-wrap if e.g. [11, 12, 1] or simple ascending)
   const sorted = [...valid].sort((a, b) => a - b);
   const runs: [number, number][] = [];
   for (const m of sorted) {
@@ -463,6 +496,202 @@ export function formatTypicalMonths(months: readonly number[]): string {
   }
   const formatted = runs.map(([start, end]) => (start === end ? `${start}月` : `${start}–${end}月`));
   return `往年多在 ${formatted.join('、')}`;
+}
+
+function formatCompactMonths(months: readonly number[]): string {
+  const valid = [...new Set(months.filter((m) => Number.isInteger(m) && m >= 1 && m <= 12))];
+  if (valid.length === 0) return '时间见官网';
+  if (valid.length === 1) return `往年 ${valid[0]} 月`;
+  const sorted = [...valid].sort((a, b) => a - b);
+  const runs: [number, number][] = [];
+  for (const m of sorted) {
+    const prev = runs[runs.length - 1];
+    if (prev && prev[1] + 1 === m) prev[1] = m;
+    else runs.push([m, m]);
+  }
+  const formatted = runs.map(([start, end]) => (start === end ? `${start}月` : `${start}–${end}月`));
+  return `往年 ${formatted.join('、')}`;
+}
+
+function shortMonthDay(raw: string | undefined): string {
+  if (!raw) return '';
+  const m = raw.trim().match(/^(\d{4})-(\d{2}-\d{2})/);
+  return m ? m[2] : raw.trim().slice(0, 10);
+}
+
+function shortDateOnly(raw: string | undefined): string {
+  if (!raw) return '';
+  const m = raw.trim().match(/^(\d{4}-\d{2}-\d{2})/);
+  return m ? m[1] : raw.trim();
+}
+
+function pickPrimarySwuNotice(notices: readonly SwuLinkedNotice[]): SwuLinkedNotice | undefined {
+  if (notices.length === 0) return undefined;
+  return [...notices].sort((a, b) => {
+    const pubA = parseLocalDateTime(a.published_at, 'T00:00:00+08:00');
+    const pubB = parseLocalDateTime(b.published_at, 'T00:00:00+08:00');
+    const validA = Number.isFinite(pubA) ? pubA : 0;
+    const validB = Number.isFinite(pubB) ? pubB : 0;
+    if (validA !== validB) return validB - validA;
+    if (a.campus_only !== b.campus_only) return a.campus_only ? 1 : -1;
+    return 0;
+  })[0];
+}
+
+export function buildSpotlightItems(
+  competitions: readonly CompetitionItem[],
+  extras: readonly CampusExtraNotice[],
+  now: number,
+): SpotlightItem[] {
+  const items: SpotlightItem[] = [];
+  const seenCompIds = new Set<string>();
+
+  // 1. Active `open` catalog competitions (sorted by soonest active deadline, preferring SWU-linked)
+  const openComps = [...competitions]
+    .filter((c) => c.status === 'open')
+    .sort((a, b) => {
+      const dlA = nextActiveDeadlineTs(a, now);
+      const dlB = nextActiveDeadlineTs(b, now);
+      if (dlA !== dlB) return dlA - dlB;
+      return (b.swu_notices.length > 0 ? 1 : 0) - (a.swu_notices.length > 0 ? 1 : 0);
+    });
+
+  for (const comp of openComps) {
+    seenCompIds.add(comp.id);
+    const activeDdl = [comp.swu_deadline, comp.registration_deadline, comp.effective_deadline]
+      .find((d) => d && Number.isFinite(deadlineTime(d)) && !formatDeadlineCountdown(d, now).expired);
+    const dlInfo = activeDdl ? formatDeadlineCountdown(activeDdl, now) : undefined;
+    const primarySwu = pickPrimarySwuNotice(comp.swu_notices);
+    const publicSwu = primarySwu && !primarySwu.campus_only ? primarySwu : comp.swu_notices.find((n) => !n.campus_only);
+
+    let sourceText = '赛事官网';
+    if (publicSwu) {
+      sourceText = publicSwu.source_name;
+    } else if (primarySwu?.campus_only) {
+      sourceText = `${primarySwu.source_name} · 校内限定`;
+    }
+    if (activeDdl) {
+      sourceText = `${sourceText} · ${shortDateOnly(activeDdl)} 截止`;
+    }
+
+    items.push({
+      id: `comp:${comp.id}`,
+      kind: 'open',
+      label: '报名中',
+      tone: 'open',
+      title: comp.name,
+      url: publicSwu?.url || comp.source_url || comp.official_url,
+      dateText: dlInfo ? dlInfo.countdown : (comp.season_label ? `${comp.season_label} 赛季` : '开放报名'),
+      dateUrgent: Boolean(dlInfo?.urgent),
+      sourceText,
+      campusOnly: Boolean(!publicSwu && primarySwu?.campus_only),
+    });
+  }
+
+  // Helper to build spotlight card for SWU-linked catalog items
+  const pushSwuComp = (comp: CompetitionItem) => {
+    if (seenCompIds.has(comp.id)) return;
+    const primary = pickPrimarySwuNotice(comp.swu_notices);
+    if (!primary) return;
+    seenCompIds.add(comp.id);
+
+    const extraCount = comp.swu_notices.length;
+    const countSuffix = extraCount > 1 ? ` · ${extraCount} 条动态` : '';
+
+    if (primary.campus_only) {
+      items.push({
+        id: `comp:${comp.id}`,
+        kind: 'swu',
+        label: '西大通知',
+        tone: 'swu',
+        title: comp.name,
+        url: primary.url,
+        dateText: shortMonthDay(primary.published_at) || '校内限定',
+        dateUrgent: false,
+        sourceText: `${primary.source_name} · 校内限定${countSuffix}`,
+        campusOnly: true,
+      });
+      return;
+    }
+
+    const dlInfo = primary.deadline && Number.isFinite(deadlineTime(primary.deadline))
+      ? formatDeadlineCountdown(primary.deadline, now)
+      : undefined;
+    const dateText = dlInfo && !dlInfo.expired
+      ? dlInfo.countdown
+      : shortMonthDay(primary.published_at) || KIND_LABELS[primary.notice_kind];
+    const sourceDetail = dlInfo && !dlInfo.expired && primary.deadline
+      ? ` · ${shortDateOnly(primary.deadline)} 截止`
+      : countSuffix || ` · ${KIND_LABELS[primary.notice_kind]}`;
+
+    items.push({
+      id: `comp:${comp.id}`,
+      kind: 'swu',
+      label: '西大通知',
+      tone: 'swu',
+      title: comp.name,
+      url: primary.url,
+      dateText,
+      dateUrgent: Boolean(dlInfo && !dlInfo.expired && dlInfo.urgent),
+      sourceText: `${primary.source_name}${sourceDetail}`,
+      campusOnly: false,
+    });
+  };
+
+  // 2. Non-closed catalog items with SWU notices (e.g., 含弘杯)
+  const activeSwuComps = competitions
+    .filter((c) => !seenCompIds.has(c.id) && c.status !== 'closed' && c.swu_notices.length > 0)
+    .sort((a, b) => latestSwuPublishedTs(b) - latestSwuPublishedTs(a));
+  for (const comp of activeSwuComps) {
+    pushSwuComp(comp);
+  }
+
+  // 3. Active SWU campus extras (校内特色赛)
+  for (const extra of extras) {
+    const dlInfo = extra.deadline && Number.isFinite(deadlineTime(extra.deadline))
+      ? formatDeadlineCountdown(extra.deadline, now)
+      : undefined;
+    const evTiming = extra.event_date && Number.isFinite(eventTime(extra.event_date))
+      ? formatEventTiming(extra.event_date, now)
+      : '';
+    let dateText = shortMonthDay(extra.published_at) || KIND_LABELS[extra.notice_kind];
+    let dateUrgent = false;
+    let suffix = '西大校内赛';
+
+    if (dlInfo && !dlInfo.expired && extra.deadline) {
+      dateText = dlInfo.countdown;
+      dateUrgent = dlInfo.urgent;
+      suffix = `${shortDateOnly(extra.deadline)} 截止`;
+    } else if (extra.event_date && evTiming && evTiming !== '已开始') {
+      dateText = evTiming;
+      suffix = `比赛 ${shortDateOnly(extra.event_date)}`;
+    } else if (extra.published_at) {
+      suffix = `${shortDateOnly(extra.published_at)} 发布`;
+    }
+
+    items.push({
+      id: `extra:${extra.id}`,
+      kind: 'campus_extra',
+      label: '校内赛',
+      tone: 'campus',
+      title: extra.title,
+      url: extra.url,
+      dateText,
+      dateUrgent,
+      sourceText: `${extra.source_name} · ${suffix}`,
+      campusOnly: false,
+    });
+  }
+
+  // 4. Closed catalog items with recent SWU notices (e.g., 大创公示, 国创赛政策)
+  const closedSwuComps = competitions
+    .filter((c) => !seenCompIds.has(c.id) && c.status === 'closed' && c.swu_notices.length > 0)
+    .sort((a, b) => latestSwuPublishedTs(b) - latestSwuPublishedTs(a));
+  for (const comp of closedSwuComps) {
+    pushSwuComp(comp);
+  }
+
+  return items;
 }
 
 export function parseCompetitionsPayload(raw: unknown, now = Date.now()): CompetitionsPayload {
@@ -589,6 +818,7 @@ export function matchesCompetitionSearch(
     comp.summary,
     comp.summary_note || '',
     trackLabels.get(comp.track) || comp.track,
+    SHORT_TRACK_LABELS[comp.track] || '',
     ...comp.tags.map((t) => tagLabels.get(t) || t),
     ...comp.colleges,
   ];
@@ -623,7 +853,13 @@ export function matchesCompetitionFilters(
 ): boolean {
   if (!mask.skipTrack && state.track !== 'all' && comp.track !== state.track) return false;
   if (!mask.skipTag && state.tag && !comp.tags.includes(state.tag)) return false;
-  if (!mask.skipStatus && state.status !== 'all' && comp.status !== state.status) return false;
+  if (!mask.skipStatus && state.status !== 'all') {
+    if (state.status === 'active') {
+      if (comp.status !== 'open' && comp.status !== 'upcoming') return false;
+    } else if (comp.status !== state.status) {
+      return false;
+    }
+  }
   if (!mask.skipSwu && state.hasSwuNotice && comp.swu_notices.length === 0) return false;
   if (!mask.skip30d && state.deadlineWithin30d && !hasUpcomingDeadlineWithinDays(comp, 30, now)) return false;
   if (!mask.skipRelated && state.relatedOnly && hasProfile(profile)) {
@@ -701,6 +937,12 @@ export function sortCompetitions(
     } else {
       const stDiff = STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status];
       if (stDiff !== 0) return stDiff;
+      const dlA = nextActiveDeadlineTs(a, now);
+      const dlB = nextActiveDeadlineTs(b, now);
+      if (dlA !== dlB) return dlA - dlB;
+      const swuA = a.swu_notices.length > 0 ? 1 : 0;
+      const swuB = b.swu_notices.length > 0 ? 1 : 0;
+      if (swuA !== swuB) return swuB - swuA;
     }
     if (orderMap) {
       return (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0);
@@ -968,6 +1210,26 @@ function createLockIcon(): SVGSVGElement {
   return svg;
 }
 
+function createChevronIcon(): SVGSVGElement {
+  const svgNs = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNs, 'svg');
+  svg.setAttribute('class', 'comp-detail-chevron');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '13');
+  svg.setAttribute('height', '13');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2.2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const path = document.createElementNS(svgNs, 'path');
+  path.setAttribute('d', 'm6 9 6 6 6-6');
+  svg.append(path);
+  return svg;
+}
+
 function loadBrowserProfile(): UserProfile {
   try {
     return parseProfile(localStorage.getItem(PROFILE_STORAGE_KEY));
@@ -1002,37 +1264,41 @@ function initCompetitionsPage() {
   const searchInput = document.querySelector<HTMLInputElement>('#comp-search')!;
   const searchClear = document.querySelector<HTMLButtonElement>('#comp-search-clear')!;
   const searchHint = document.querySelector<HTMLElement>('#comp-search-hint')!;
-  const statusButtons = [...document.querySelectorAll<HTMLButtonElement>('#comp-status-group [data-status]')];
+  const statusButtons = [...document.querySelectorAll<HTMLButtonElement>('#comp-status-group [data-status-mode]')];
   const sortButtons = [...document.querySelectorAll<HTMLButtonElement>('#comp-sort-group [data-sort]')];
   const trackPillsBox = document.querySelector<HTMLDivElement>('#comp-track-pills')!;
   const tagPillsBox = document.querySelector<HTMLDivElement>('#comp-tag-pills')!;
-  const swuOnlyBtn = document.querySelector<HTMLButtonElement>('#comp-swu-only-btn')!;
-  const swuOnlyCount = document.querySelector<HTMLSpanElement>('#comp-swu-only-count')!;
-  const deadline30dBtn = document.querySelector<HTMLButtonElement>('#comp-30d-only-btn')!;
-  const deadline30dCount = document.querySelector<HTMLSpanElement>('#comp-30d-only-count')!;
   const activeFiltersBar = document.querySelector<HTMLDivElement>('#comp-active-filters')!;
   const activeChips = document.querySelector<HTMLDivElement>('#comp-active-chips')!;
   const clearFiltersBtn = document.querySelector<HTMLButtonElement>('#comp-clear-filters')!;
 
   const profileEmpty = document.querySelector<HTMLDivElement>('#comp-profile-empty')!;
   const profileActive = document.querySelector<HTMLDivElement>('#comp-profile-active')!;
-  const profileSummary = document.querySelector<HTMLParagraphElement>('#comp-profile-summary')!;
-  const preferRelatedBtn = document.querySelector<HTMLButtonElement>('#comp-prefer-related')!;
+  const profileSummary = document.querySelector<HTMLElement>('#comp-profile-summary')!;
   const relatedOnlyBtn = document.querySelector<HTMLButtonElement>('#comp-related-only')!;
   const relatedCountEl = document.querySelector<HTMLSpanElement>('#comp-related-count')!;
 
   const syncStatus = document.querySelector<HTMLElement>('#comp-sync-status')!;
-  const disclaimerText = document.querySelector<HTMLParagraphElement>('#comp-disclaimer-text')!;
-  const kpiTotalBtn = document.querySelector<HTMLButtonElement>('#kpi-total-btn')!;
-  const kpiTotalVal = document.querySelector<HTMLElement>('#kpi-total-value')!;
-  const kpi30dBtn = document.querySelector<HTMLButtonElement>('#kpi-30d-btn')!;
-  const kpi30dVal = document.querySelector<HTMLElement>('#kpi-30d-value')!;
+  const disclaimerText = document.querySelector<HTMLElement>('#comp-disclaimer-text')!;
+  const kpiActiveBtn = document.querySelector<HTMLButtonElement>('#kpi-active-btn')!;
+  const kpiActiveVal = document.querySelector<HTMLElement>('#kpi-active-value')!;
+  const kpiActiveSub = document.querySelector<HTMLElement>('#kpi-active-sub')!;
   const kpiSwuBtn = document.querySelector<HTMLButtonElement>('#kpi-swu-btn')!;
   const kpiSwuVal = document.querySelector<HTMLElement>('#kpi-swu-value')!;
+  const kpiSwuSub = document.querySelector<HTMLElement>('#kpi-swu-sub')!;
+  const kpiTotalBtn = document.querySelector<HTMLButtonElement>('#kpi-total-btn')!;
+  const kpiTotalVal = document.querySelector<HTMLElement>('#kpi-total-value')!;
+  const heroCalBtn = document.querySelector<HTMLButtonElement>('#comp-hero-cal-btn')!;
+  const kpiCalVal = document.querySelector<HTMLElement>('#kpi-cal-value')!;
   const kpiExtrasBtn = document.querySelector<HTMLButtonElement>('#kpi-extras-btn')!;
   const kpiExtrasVal = document.querySelector<HTMLElement>('#kpi-extras-value')!;
-  const heroCalBtn = document.querySelector<HTMLButtonElement>('#comp-hero-cal-btn')!;
   const headerCalBtn = document.querySelector<HTMLButtonElement>('#header-calendar-btn');
+
+  const spotlightSection = document.querySelector<HTMLElement>('#comp-spotlight')!;
+  const spotlightNote = document.querySelector<HTMLElement>('#comp-spotlight-note')!;
+  const spotlightList = document.querySelector<HTMLDivElement>('#comp-spotlight-list')!;
+  const spotlightFooter = document.querySelector<HTMLDivElement>('#comp-spotlight-footer')!;
+  const spotlightToggle = document.querySelector<HTMLButtonElement>('#comp-spotlight-toggle')!;
 
   const boardSection = document.querySelector<HTMLElement>('#competitions-board')!;
   const resultsHeading = document.querySelector<HTMLHeadingElement>('#comp-results-heading')!;
@@ -1072,7 +1338,6 @@ function initCompetitionsPage() {
     minute: '2-digit',
   });
 
-  // Wire dark/light theme button identically to homepage
   function isDarkTheme(): boolean {
     return document.documentElement.dataset.theme
       ? document.documentElement.dataset.theme === 'dark'
@@ -1110,7 +1375,7 @@ function initCompetitionsPage() {
   let selectedTrack = 'all';
   let selectedTag = '';
   let selectedStatus: CompetitionStatusFilter = 'all';
-  let sortMode: CompetitionSortMode = 'deadline';
+  let sortMode: CompetitionSortMode = 'recommended';
   let hasSwuOnly = false;
   let deadlineWithin30d = false;
   let preferRelated = hasProfile(profile);
@@ -1119,7 +1384,9 @@ function initCompetitionsPage() {
   let scheduleFilter: CompetitionScheduleFilter = 'all';
   let calendarMonth = getShanghaiParts(Date.now()).ym;
   let selectedCalDate = '';
+  let spotlightExpanded = false;
   let loading = true;
+  const expandedRowIds = new Set<string>();
 
   function currentFilterState(): CompetitionFilterState {
     return {
@@ -1139,37 +1406,28 @@ function initCompetitionsPage() {
     searchHint.hidden = hasText;
   }
 
-  function renderProfileBanner(terms: string[], now: number) {
-    const configured = hasProfile(profile);
-    profileEmpty.hidden = configured;
-    profileActive.hidden = !configured;
-    if (!configured) {
-      preferRelated = false;
-      relatedOnly = false;
-      return;
+  function syncStatusButtons() {
+    const activeMode = hasSwuOnly && selectedStatus === 'all'
+      ? 'swu'
+      : !hasSwuOnly && (selectedStatus === 'all' || selectedStatus === 'open' || selectedStatus === 'upcoming')
+        ? selectedStatus
+        : '';
+    for (const btn of statusButtons) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.statusMode === activeMode));
     }
-    profileSummary.textContent = `已联动你的西大画像：${profileLabel(profile)}`;
-    preferRelatedBtn.setAttribute('aria-pressed', String(preferRelated));
-    relatedOnlyBtn.setAttribute('aria-pressed', String(relatedOnly));
-    if (payload) {
-      const state = currentFilterState();
-      const count = payload.competitions.filter((comp) => (
-        matchCompetitionProfile(comp, profile).relevant
-        && matchesCompetitionFilters(comp, state, terms, profile, trackLabels, tagLabels, now, { skipRelated: true })
-      )).length;
-      relatedCountEl.textContent = String(count);
-    }
+    kpiActiveBtn.setAttribute('aria-pressed', String(selectedStatus === 'active'));
+    kpiSwuBtn.setAttribute('aria-pressed', String(hasSwuOnly));
   }
 
   function selectStatus(value: string) {
-    selectedStatus = value === 'open' || value === 'upcoming' || value === 'seasonal' ? value : 'all';
-    for (const btn of statusButtons) {
-      btn.setAttribute('aria-pressed', String(btn.dataset.status === selectedStatus));
-    }
+    selectedStatus = value === 'active' || value === 'open' || value === 'upcoming' || value === 'seasonal'
+      ? value
+      : 'all';
+    syncStatusButtons();
   }
 
   function selectSort(value: string) {
-    sortMode = value === 'swu' || value === 'recommended' ? value : 'deadline';
+    sortMode = value === 'deadline' || value === 'swu' ? value : 'recommended';
     for (const btn of sortButtons) {
       btn.setAttribute('aria-pressed', String(btn.dataset.sort === sortMode));
     }
@@ -1187,9 +1445,32 @@ function initCompetitionsPage() {
     for (const btn of viewButtons) {
       btn.setAttribute('aria-pressed', String(btn.dataset.view === viewMode));
     }
+    heroCalBtn.setAttribute('aria-pressed', String(viewMode === 'calendar'));
     if (headerCalBtn) {
       headerCalBtn.setAttribute('aria-pressed', String(viewMode === 'calendar'));
       headerCalBtn.classList.toggle('is-active', viewMode === 'calendar');
+    }
+  }
+
+  function renderProfileBanner(terms: string[], now: number) {
+    const configured = hasProfile(profile);
+    profileEmpty.hidden = configured;
+    profileActive.hidden = !configured;
+    if (!configured) {
+      preferRelated = false;
+      relatedOnly = false;
+      return;
+    }
+    preferRelated = true;
+    profileSummary.textContent = `画像：${profileLabel(profile)}`;
+    relatedOnlyBtn.setAttribute('aria-pressed', String(relatedOnly));
+    if (payload) {
+      const state = currentFilterState();
+      const count = payload.competitions.filter((comp) => (
+        matchCompetitionProfile(comp, profile).relevant
+        && matchesCompetitionFilters(comp, state, terms, profile, trackLabels, tagLabels, now, { skipRelated: true })
+      )).length;
+      relatedCountEl.textContent = String(count);
     }
   }
 
@@ -1205,17 +1486,18 @@ function initCompetitionsPage() {
     }
 
     const buttons: HTMLButtonElement[] = [];
-    const makeBtn = (id: string, label: string, count: number) => {
+    const makeBtn = (id: string, shortLabel: string, fullLabel: string, count: number) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'category-chip';
+      btn.className = 'comp-track-pill';
       btn.dataset.track = id;
+      if (fullLabel && fullLabel !== shortLabel) btn.title = fullLabel;
       const pressed = selectedTrack === id;
       btn.setAttribute('aria-pressed', String(pressed));
       if (!pressed && count === 0 && id !== 'all') btn.classList.add('is-empty');
 
       const labelSpan = document.createElement('span');
-      labelSpan.textContent = label;
+      labelSpan.textContent = shortLabel;
       const countSpan = document.createElement('span');
       countSpan.className = 'chip-count';
       countSpan.textContent = String(count);
@@ -1228,9 +1510,10 @@ function initCompetitionsPage() {
       return btn;
     };
 
-    buttons.push(makeBtn('all', '全部赛道', total));
+    buttons.push(makeBtn('all', '全部', '全部赛道', total));
     for (const track of payload.tracks) {
-      buttons.push(makeBtn(track.id, track.label, counts.get(track.id) ?? 0));
+      const shortLabel = SHORT_TRACK_LABELS[track.id] || track.label;
+      buttons.push(makeBtn(track.id, shortLabel, track.label, counts.get(track.id) ?? 0));
     }
     trackPillsBox.replaceChildren(...buttons);
   }
@@ -1249,17 +1532,19 @@ function initCompetitionsPage() {
     const buttons = payload.tags.map((tag) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `category-chip comp-tag-filter tag-tone-${tag.id}`;
+      btn.className = 'comp-meta-chip';
       btn.dataset.tag = tag.id;
+      const shortLabel = SHORT_TAG_LABELS[tag.id] || tag.label;
+      if (tag.label !== shortLabel) btn.title = tag.label;
       const pressed = selectedTag === tag.id;
       btn.setAttribute('aria-pressed', String(pressed));
       const count = counts.get(tag.id) ?? 0;
       if (!pressed && count === 0) btn.classList.add('is-empty');
 
       const labelSpan = document.createElement('span');
-      labelSpan.textContent = tag.label;
+      labelSpan.textContent = shortLabel;
       const countSpan = document.createElement('span');
-      countSpan.className = 'chip-count';
+      countSpan.className = 'comp-meta-count';
       countSpan.textContent = String(count);
 
       btn.append(labelSpan, countSpan);
@@ -1273,41 +1558,20 @@ function initCompetitionsPage() {
     tagPillsBox.replaceChildren(...buttons);
   }
 
-  function renderActionToggles(terms: string[], now: number) {
-    if (!payload) return;
-    const state = currentFilterState();
-    let swuCount = 0;
-    let d30Count = 0;
-    for (const comp of payload.competitions) {
-      if (comp.swu_notices.length > 0 && matchesCompetitionFilters(comp, state, terms, profile, trackLabels, tagLabels, now, { skipSwu: true })) {
-        swuCount += 1;
-      }
-      if (hasUpcomingDeadlineWithinDays(comp, 30, now) && matchesCompetitionFilters(comp, state, terms, profile, trackLabels, tagLabels, now, { skip30d: true })) {
-        d30Count += 1;
-      }
-    }
-    swuOnlyCount.textContent = String(swuCount);
-    swuOnlyBtn.setAttribute('aria-pressed', String(hasSwuOnly));
-    kpiSwuBtn.setAttribute('aria-pressed', String(hasSwuOnly));
-
-    deadline30dCount.textContent = String(d30Count);
-    deadline30dBtn.setAttribute('aria-pressed', String(deadlineWithin30d));
-    kpi30dBtn.setAttribute('aria-pressed', String(deadlineWithin30d));
-  }
-
   function renderActiveFilters(rawQuery: string) {
     const chips: { label: string; clear: () => void }[] = [];
     if (selectedTrack !== 'all') {
-      chips.push({ label: `赛道: ${trackLabels.get(selectedTrack) || selectedTrack}`, clear: () => { selectedTrack = 'all'; } });
+      chips.push({ label: `赛道: ${SHORT_TRACK_LABELS[selectedTrack] || trackLabels.get(selectedTrack) || selectedTrack}`, clear: () => { selectedTrack = 'all'; } });
     }
     if (selectedTag) {
-      chips.push({ label: `标签: ${tagLabels.get(selectedTag) || selectedTag}`, clear: () => { selectedTag = ''; } });
+      chips.push({ label: `标签: ${SHORT_TAG_LABELS[selectedTag] || tagLabels.get(selectedTag) || selectedTag}`, clear: () => { selectedTag = ''; } });
     }
     if (selectedStatus !== 'all') {
-      chips.push({ label: `状态: ${STATUS_LABELS[selectedStatus]}`, clear: () => selectStatus('all') });
+      const statusText = selectedStatus === 'active' ? '近期可报 / 即将开赛' : STATUS_LABELS[selectedStatus];
+      chips.push({ label: `状态: ${statusText}`, clear: () => selectStatus('all') });
     }
     if (hasSwuOnly) {
-      chips.push({ label: '仅看有西大通知', clear: () => { hasSwuOnly = false; } });
+      chips.push({ label: '有西大通知', clear: () => { hasSwuOnly = false; } });
     }
     if (deadlineWithin30d) {
       chips.push({ label: '30天内截止', clear: () => { deadlineWithin30d = false; } });
@@ -1353,6 +1617,93 @@ function initCompetitionsPage() {
     activeChips.replaceChildren(...nodes);
   }
 
+  function renderSpotlight(
+    matchedComps: readonly CompetitionItem[],
+    matchedExtras: readonly CampusExtraNotice[],
+    now: number,
+  ) {
+    if (viewMode === 'calendar') {
+      spotlightSection.hidden = true;
+      return;
+    }
+
+    // Include campus extras in spotlight unless narrowed to a specific catalog-only track/tag/status/related filter
+    const allowExtras = selectedTrack === 'all' && !selectedTag && !relatedOnly && selectedStatus === 'all';
+    const spotExtras = allowExtras ? matchedExtras : [];
+    const spotItems = buildSpotlightItems(matchedComps, spotExtras, now);
+
+    if (spotItems.length === 0 || (matchedComps.length === 0 && spotExtras.length === 0)) {
+      spotlightSection.hidden = true;
+      return;
+    }
+
+    spotlightSection.hidden = false;
+    const openCount = spotItems.filter((i) => i.kind === 'open').length;
+    const swuCount = spotItems.filter((i) => i.kind === 'swu').length;
+    const extraCount = spotItems.filter((i) => i.kind === 'campus_extra').length;
+    const noteParts = [
+      openCount ? `${openCount} 项报名中` : '',
+      swuCount ? `${swuCount} 项校院通知` : '',
+      extraCount ? `${extraCount} 项校内特色赛` : '',
+    ].filter(Boolean);
+    spotlightNote.textContent = noteParts.join(' · ') || '近期重点关注';
+
+    const visibleItems = spotlightExpanded ? spotItems : spotItems.slice(0, SPOTLIGHT_INITIAL_COUNT);
+    const cards = visibleItems.map((item) => {
+      const card = document.createElement('a');
+      card.className = `comp-spot-card is-${item.tone}`;
+      card.href = item.url;
+      card.target = '_blank';
+      card.rel = 'noopener noreferrer';
+
+      const top = document.createElement('div');
+      top.className = 'comp-spot-top';
+
+      const tag = document.createElement('span');
+      tag.className = `comp-spot-label is-${item.tone}`;
+      tag.textContent = item.label;
+      top.append(tag);
+
+      if (item.dateText) {
+        const dt = document.createElement('span');
+        dt.className = item.dateUrgent ? 'comp-spot-date is-urgent' : 'comp-spot-date';
+        dt.textContent = item.dateText;
+        top.append(dt);
+      }
+
+      const title = document.createElement('div');
+      title.className = 'comp-spot-title';
+      if (item.campusOnly) {
+        title.append(createLockIcon(), ' ');
+      }
+      const titleText = document.createElement('span');
+      titleText.textContent = item.title;
+      title.append(titleText);
+
+      const foot = document.createElement('div');
+      foot.className = 'comp-spot-foot';
+      foot.textContent = item.sourceText;
+
+      card.append(top, title, foot);
+      return card;
+    });
+
+    spotlightList.replaceChildren(...cards);
+
+    const hiddenCount = spotItems.length - SPOTLIGHT_INITIAL_COUNT;
+    if (hiddenCount > 0) {
+      spotlightFooter.hidden = false;
+      spotlightToggle.hidden = false;
+      spotlightToggle.setAttribute('aria-expanded', String(spotlightExpanded));
+      spotlightToggle.textContent = spotlightExpanded
+        ? '收起部分动态 ▴'
+        : `展开其余 ${hiddenCount} 项动态（共 ${spotItems.length} 项） ▾`;
+    } else {
+      spotlightFooter.hidden = true;
+      spotlightToggle.hidden = true;
+    }
+  }
+
   function createSwuNoticeRow(notice: SwuLinkedNotice, now: number): HTMLLIElement {
     const li = document.createElement('li');
     li.className = notice.campus_only ? 'comp-swu-item is-campus-only' : 'comp-swu-item';
@@ -1381,7 +1732,7 @@ function initCompetitionsPage() {
     meta.className = 'comp-swu-meta';
 
     const src = document.createElement('span');
-    src.className = 'notice-tag source-school';
+    src.className = 'comp-swu-meta-src';
     src.textContent = notice.source_name;
     meta.append(src);
 
@@ -1404,16 +1755,16 @@ function initCompetitionsPage() {
     }
 
     const kind = document.createElement('span');
-    kind.className = `notice-tag kind-tag kind-${notice.notice_kind}`;
+    kind.className = 'comp-swu-kind';
     kind.textContent = KIND_LABELS[notice.notice_kind];
     meta.append(kind);
 
     if (notice.deadline && Number.isFinite(deadlineTime(notice.deadline))) {
       const dlInfo = formatDeadlineCountdown(notice.deadline, now);
       const dlTag = document.createElement('span');
-      dlTag.className = 'notice-tag notice-deadline';
-      if (dlInfo.urgent) dlTag.classList.add('deadline-urgent');
-      if (dlInfo.expired) dlTag.classList.add('deadline-expired');
+      dlTag.className = 'comp-swu-ddl';
+      if (dlInfo.urgent) dlTag.classList.add('is-urgent');
+      if (dlInfo.expired) dlTag.classList.add('is-expired');
       dlTag.textContent = `截止 ${notice.deadline} · ${dlInfo.countdown}`;
       meta.append(dlTag);
     }
@@ -1430,248 +1781,339 @@ function initCompetitionsPage() {
     return li;
   }
 
-  function createSchedulePill(
-    label: string,
-    dateText: string,
-    detail: string,
-    tone: 'urgent' | 'swu' | 'official' | 'event' | 'seasonal' | 'expired',
-  ): HTMLDivElement {
-    const pill = document.createElement('div');
-    pill.className = `comp-schedule-pill is-${tone}`;
-
-    const k = document.createElement('span');
-    k.className = 'comp-sched-k';
-    k.textContent = label;
-
-    const v = document.createElement('strong');
-    v.className = 'comp-sched-v';
-    v.textContent = dateText;
-
-    pill.append(k, v);
-    if (detail) {
-      const d = document.createElement('span');
-      d.className = 'comp-sched-d';
-      d.textContent = detail;
-      pill.append(d);
+  function resolvePrimarySchedule(comp: CompetitionItem, now: number): { main: string; sub: string; urgent: boolean; muted: boolean } {
+    if (comp.swu_deadline && Number.isFinite(deadlineTime(comp.swu_deadline))) {
+      const info = formatDeadlineCountdown(comp.swu_deadline, now);
+      if (!info.expired) {
+        return {
+          main: `${shortDateOnly(comp.swu_deadline)} 截止`,
+          sub: `校内 · ${info.countdown}`,
+          urgent: info.urgent,
+          muted: false,
+        };
+      }
     }
-    return pill;
+    if (comp.registration_deadline && Number.isFinite(deadlineTime(comp.registration_deadline))) {
+      const info = formatDeadlineCountdown(comp.registration_deadline, now);
+      if (!info.expired) {
+        return {
+          main: `${shortDateOnly(comp.registration_deadline)} 截止`,
+          sub: info.countdown,
+          urgent: info.urgent,
+          muted: false,
+        };
+      }
+    }
+    if (comp.competition_date && Number.isFinite(eventTime(comp.competition_date))) {
+      const timing = formatEventTiming(comp.competition_date, now);
+      if (timing && timing !== '已开始') {
+        return {
+          main: `${shortDateOnly(comp.competition_date)} 开赛`,
+          sub: timing,
+          urgent: false,
+          muted: false,
+        };
+      }
+    }
+    if (comp.swu_event_date && Number.isFinite(eventTime(comp.swu_event_date))) {
+      const timing = formatEventTiming(comp.swu_event_date, now);
+      if (timing && timing !== '已开始') {
+        return {
+          main: `${shortDateOnly(comp.swu_event_date)} 选拔`,
+          sub: timing,
+          urgent: false,
+          muted: false,
+        };
+      }
+    }
+    if (comp.status === 'closed') {
+      const pastDdl = comp.swu_deadline || comp.registration_deadline || comp.effective_deadline;
+      return {
+        main: pastDdl ? `${shortDateOnly(pastDdl)} 截止` : formatCompactMonths(comp.typical_months),
+        sub: comp.season_label ? `${comp.season_label} 季已过` : '本季已截止',
+        urgent: false,
+        muted: true,
+      };
+    }
+
+    const months = formatCompactMonths(comp.typical_months);
+    const sub = comp.swu_notices.length > 0
+      ? '西大已发通知'
+      : comp.season_label
+        ? `${comp.season_label} 赛季`
+        : '';
+    return { main: months, sub, urgent: false, muted: comp.status === 'seasonal' };
   }
 
-  function createCompetitionCard(comp: CompetitionItem, now: number): HTMLElement {
-    const card = document.createElement('article');
-    card.className = `comp-card status-${comp.status}`;
-    card.setAttribute('role', 'listitem');
+  function createCompetitionRow(comp: CompetitionItem, now: number, rowIdx: number): HTMLElement {
+    const row = document.createElement('article');
+    row.className = `comp-row status-${comp.status}`;
+    row.setAttribute('role', 'listitem');
+
+    const isExpanded = expandedRowIds.has(comp.id);
+    if (isExpanded) row.classList.add('is-expanded');
 
     const profileMatch = hasProfile(profile) ? matchCompetitionProfile(comp, profile) : undefined;
     if (profileMatch && profileMatch.level === 'low') {
-      card.classList.add('is-match-low');
+      row.classList.add('is-match-low');
     }
 
-    // Header badges row
-    const topRow = document.createElement('div');
-    topRow.className = 'comp-card-top';
+    const mainGrid = document.createElement('div');
+    mainGrid.className = 'comp-row-main';
 
-    const statusBadge = document.createElement('span');
-    statusBadge.className = `comp-status-badge is-${comp.status}`;
-    statusBadge.textContent = STATUS_LABELS[comp.status];
-    topRow.append(statusBadge);
+    // Column 1: Left timetable scan column
+    const timeCol = document.createElement('div');
+    timeCol.className = 'comp-row-time';
 
-    if (comp.short_name) {
-      const shortBadge = document.createElement('span');
-      shortBadge.className = 'comp-short-badge';
-      shortBadge.textContent = comp.short_name;
-      topRow.append(shortBadge);
+    const statusLine = document.createElement('div');
+    statusLine.className = `comp-row-status is-${comp.status}`;
+    const statusDot = document.createElement('span');
+    statusDot.className = 'comp-status-dot';
+    statusDot.setAttribute('aria-hidden', 'true');
+    const statusText = document.createElement('span');
+    statusText.textContent = STATUS_LABELS[comp.status];
+    statusLine.append(statusDot, statusText);
+
+    const sched = resolvePrimarySchedule(comp, now);
+    const dateMain = document.createElement('div');
+    dateMain.className = sched.muted ? 'comp-row-date is-muted' : 'comp-row-date';
+    dateMain.textContent = sched.main;
+
+    timeCol.append(statusLine, dateMain);
+    if (sched.sub) {
+      const dateSub = document.createElement('div');
+      dateSub.className = sched.urgent
+        ? 'comp-row-subdate is-urgent'
+        : sched.muted
+          ? 'comp-row-subdate is-muted'
+          : 'comp-row-subdate';
+      dateSub.textContent = sched.sub;
+      timeCol.append(dateSub);
     }
 
-    const trackBtn = document.createElement('button');
-    trackBtn.type = 'button';
-    trackBtn.className = 'notice-tag category-tag';
-    trackBtn.textContent = trackLabels.get(comp.track) || comp.track;
-    trackBtn.setAttribute('aria-label', `按赛道筛选：${trackBtn.textContent}`);
-    trackBtn.addEventListener('click', () => {
-      selectedTrack = comp.track;
-      applyFilters();
-    });
-    topRow.append(trackBtn);
+    // Column 2: Center content column
+    const bodyCol = document.createElement('div');
+    bodyCol.className = 'comp-row-body';
 
-    if (profileMatch && profileMatch.reason) {
-      const matchTag = document.createElement('span');
-      const levelClass = profileMatch.level === 'high'
-        ? 'match-high'
-        : profileMatch.level === 'medium'
-          ? 'match-medium'
-          : 'match-low';
-      const prefix = profileMatch.level === 'high'
-        ? '高度匹配'
-        : profileMatch.level === 'medium'
-          ? '适合你'
-          : '对象参考';
-      matchTag.className = `notice-tag ${levelClass}`;
-      matchTag.textContent = `${prefix} · ${profileMatch.reason}`;
-      topRow.append(matchTag);
-    }
+    const headRow = document.createElement('div');
+    headRow.className = 'comp-row-head';
 
-    card.append(topRow);
-
-    // Title
     const heading = document.createElement('h3');
-    heading.className = 'comp-card-title';
+    heading.className = 'comp-row-title';
     const titleLink = document.createElement('a');
     titleLink.href = comp.official_url;
     titleLink.target = '_blank';
     titleLink.rel = 'noopener noreferrer';
     titleLink.textContent = comp.name;
-    const arrow = document.createElement('span');
-    arrow.className = 'ext-arrow';
-    arrow.setAttribute('aria-hidden', 'true');
-    arrow.textContent = ' ↗';
-    titleLink.append(arrow);
     heading.append(titleLink);
-    card.append(heading);
+    headRow.append(heading);
 
-    // Recognition tags row
-    if (comp.tags.length > 0) {
-      const tagRow = document.createElement('div');
-      tagRow.className = 'comp-card-tags';
-      for (const tagId of comp.tags) {
-        const tagBtn = document.createElement('button');
-        tagBtn.type = 'button';
-        tagBtn.className = `comp-rec-tag tag-tone-${tagId}`;
-        tagBtn.textContent = tagLabels.get(tagId) || tagId;
-        tagBtn.setAttribute('aria-label', `按标签筛选：${tagBtn.textContent}`);
-        tagBtn.addEventListener('click', () => {
-          selectedTag = selectedTag === tagId ? '' : tagId;
-          applyFilters();
-        });
-        tagRow.append(tagBtn);
+    if (profileMatch && profileMatch.reason) {
+      if (profileMatch.level === 'high' || profileMatch.level === 'medium') {
+        const relBadge = document.createElement('span');
+        relBadge.className = `comp-rel-badge is-${profileMatch.level}`;
+        relBadge.textContent = '与我相关';
+        relBadge.title = profileMatch.reason;
+        headRow.append(relBadge);
+      } else if (profileMatch.level === 'low') {
+        const lowBadge = document.createElement('span');
+        lowBadge.className = 'comp-rel-badge is-low';
+        lowBadge.textContent = profileMatch.reason;
+        headRow.append(lowBadge);
       }
-      card.append(tagRow);
+    }
+    bodyCol.append(headRow);
+
+    // Line 2: Calm editorial metadata (max 1 subtle top-authority chip + muted dot-separated text)
+    const metaRow = document.createElement('div');
+    metaRow.className = 'comp-row-meta';
+
+    let usedTagId = '';
+    if (comp.tags.includes('cahe-84')) {
+      usedTagId = 'cahe-84';
+      const auth = document.createElement('span');
+      auth.className = 'comp-auth-chip is-cahe';
+      auth.textContent = '白名单';
+      auth.title = '高教学会白名单';
+      metaRow.append(auth);
+    } else if (comp.tags.includes('ceracu-28')) {
+      usedTagId = 'ceracu-28';
+      const auth = document.createElement('span');
+      auth.className = 'comp-auth-chip is-ceracu';
+      auth.textContent = '计算机指数';
+      auth.title = 'CERACU 计算机竞赛指数';
+      metaRow.append(auth);
+    } else if (comp.tags.includes('swu-campus')) {
+      usedTagId = 'swu-campus';
+      const auth = document.createElement('span');
+      auth.className = 'comp-auth-chip is-swu';
+      auth.textContent = '西大校赛';
+      metaRow.append(auth);
     }
 
-    // Schedule strip
-    const scheduleStrip = document.createElement('div');
-    scheduleStrip.className = 'comp-schedule-strip';
-    let hasSchedulePill = false;
-
-    if (comp.swu_deadline && Number.isFinite(deadlineTime(comp.swu_deadline))) {
-      const info = formatDeadlineCountdown(comp.swu_deadline, now);
-      const tone = info.expired ? 'expired' : info.urgent ? 'urgent' : 'swu';
-      scheduleStrip.append(createSchedulePill('西大校内截止', comp.swu_deadline, info.countdown, tone));
-      hasSchedulePill = true;
+    const metaParts: string[] = [SHORT_TRACK_LABELS[comp.track] || trackLabels.get(comp.track) || comp.track];
+    for (const tagId of comp.tags) {
+      if (tagId === usedTagId) continue;
+      metaParts.push(SHORT_TAG_LABELS[tagId] || tagLabels.get(tagId) || tagId);
     }
-
-    if (comp.registration_deadline && Number.isFinite(deadlineTime(comp.registration_deadline))) {
-      const info = formatDeadlineCountdown(comp.registration_deadline, now);
-      const tone = info.expired ? 'expired' : info.urgent ? 'urgent' : 'official';
-      scheduleStrip.append(createSchedulePill('官网报名截止', comp.registration_deadline, info.countdown, tone));
-      hasSchedulePill = true;
+    if (comp.team_size) {
+      metaParts.push(comp.team_size);
     }
+    const metaText = document.createElement('span');
+    metaText.className = 'comp-meta-text';
+    metaText.textContent = metaParts.join(' · ');
+    metaRow.append(metaText);
+    bodyCol.append(metaRow);
 
-    if (comp.competition_date && Number.isFinite(eventTime(comp.competition_date))) {
-      const timing = formatEventTiming(comp.competition_date, now);
-      scheduleStrip.append(createSchedulePill('比赛时间', comp.competition_date, timing, 'event'));
-      hasSchedulePill = true;
-    }
-
-    if (comp.swu_event_date && comp.swu_event_date !== comp.competition_date && Number.isFinite(eventTime(comp.swu_event_date))) {
-      const timing = formatEventTiming(comp.swu_event_date, now);
-      scheduleStrip.append(createSchedulePill('校内选拔/培训', comp.swu_event_date, timing, 'event'));
-      hasSchedulePill = true;
-    }
-
-    if (!hasSchedulePill) {
-      const seasonalText = formatTypicalMonths(comp.typical_months);
-      scheduleStrip.append(createSchedulePill('常规赛期', seasonalText, comp.season_label || '', 'seasonal'));
-    } else if (comp.season_label) {
-      const seasonChip = document.createElement('span');
-      seasonChip.className = 'comp-season-tag';
-      seasonChip.textContent = comp.season_label;
-      scheduleStrip.append(seasonChip);
-    }
-
-    card.append(scheduleStrip);
-
-    // Summary & optional live note
+    // Line 3: Concise 1-line summary
     if (comp.summary) {
       const summary = document.createElement('p');
-      summary.className = 'comp-card-summary';
+      summary.className = 'comp-row-summary';
       summary.textContent = comp.summary;
-      card.append(summary);
-    }
-    if (comp.summary_note) {
-      const note = document.createElement('p');
-      note.className = 'comp-card-note';
-      const noteBadge = document.createElement('span');
-      noteBadge.className = 'ai-badge';
-      noteBadge.textContent = '赛程动态';
-      const noteText = document.createElement('span');
-      noteText.textContent = comp.summary_note;
-      note.append(noteBadge, ' ', noteText);
-      card.append(note);
+      bodyCol.append(summary);
     }
 
-    // Linked SWU notices block
-    if (comp.swu_notices.length > 0) {
-      const swuBox = document.createElement('div');
-      swuBox.className = 'comp-swu-box';
+    // Drawer elements prepared so inline "+N 条" button can also toggle it
+    const drawerId = `comp-drawer-${rowIdx}`;
+    const drawer = document.createElement('div');
+    drawer.id = drawerId;
+    drawer.className = 'comp-row-drawer';
+    drawer.hidden = !isExpanded;
 
-      const swuHead = document.createElement('div');
-      swuHead.className = 'comp-swu-head';
-      const swuTitle = document.createElement('strong');
-      swuTitle.textContent = `西大校内动态（${comp.swu_notices.length} 条）`;
-      swuHead.append(swuTitle);
-      swuBox.append(swuHead);
+    const detailBtn = document.createElement('button');
+    detailBtn.type = 'button';
+    detailBtn.className = 'comp-action-detail';
+    detailBtn.setAttribute('aria-expanded', String(isExpanded));
+    detailBtn.setAttribute('aria-controls', drawerId);
+    const detailLbl = document.createElement('span');
+    detailLbl.textContent = isExpanded ? '收起' : '详情';
+    detailBtn.append(detailLbl, createChevronIcon());
 
-      const visibleCount = 2;
-      const initialList = document.createElement('ul');
-      initialList.className = 'comp-swu-list';
-      for (const n of comp.swu_notices.slice(0, visibleCount)) {
-        initialList.append(createSwuNoticeRow(n, now));
-      }
-      swuBox.append(initialList);
-
-      if (comp.swu_notices.length > visibleCount) {
-        const moreDetails = document.createElement('details');
-        moreDetails.className = 'comp-swu-more';
-        const moreSummary = document.createElement('summary');
-        moreSummary.textContent = `展开其余 ${comp.swu_notices.length - visibleCount} 条校内通知`;
-        const extraList = document.createElement('ul');
-        extraList.className = 'comp-swu-list';
-        for (const n of comp.swu_notices.slice(visibleCount)) {
-          extraList.append(createSwuNoticeRow(n, now));
-        }
-        moreDetails.append(moreSummary, extraList);
-        swuBox.append(moreDetails);
-      }
-
-      card.append(swuBox);
-    }
-
-    // Meta + CTA footer
-    const footer = document.createElement('div');
-    footer.className = 'comp-card-footer';
-
-    const metaList = document.createElement('div');
-    metaList.className = 'comp-card-meta';
-
-    const addMeta = (label: string, value: string) => {
-      const item = document.createElement('span');
-      item.className = 'comp-meta-item';
-      const k = document.createElement('span');
-      k.className = 'comp-meta-k';
-      k.textContent = label;
-      const v = document.createElement('span');
-      v.textContent = value;
-      item.append(k, v);
-      metaList.append(item);
+    const setExpanded = (nextOpen: boolean) => {
+      if (nextOpen) expandedRowIds.add(comp.id);
+      else expandedRowIds.delete(comp.id);
+      row.classList.toggle('is-expanded', nextOpen);
+      drawer.hidden = !nextOpen;
+      detailBtn.setAttribute('aria-expanded', String(nextOpen));
+      detailLbl.textContent = nextOpen ? '收起' : '详情';
     };
 
-    addMeta('主办：', comp.organizer);
-    if (comp.team_size) addMeta('形式：', comp.team_size);
-    if (comp.audiences.length > 0) {
-      addMeta('对象：', comp.audiences.map((a) => AUDIENCE_LABELS[a]).join(' / '));
+    detailBtn.addEventListener('click', () => {
+      setExpanded(drawer.hidden);
+    });
+
+    // Inline SWU notice callout (ONLY when swu_notices.length > 0)
+    const primarySwu = pickPrimarySwuNotice(comp.swu_notices);
+    if (primarySwu) {
+      const swuLine = document.createElement('div');
+      swuLine.className = primarySwu.campus_only ? 'comp-row-swu is-campus-only' : 'comp-row-swu';
+
+      const kicker = document.createElement('span');
+      kicker.className = 'comp-row-swu-kicker';
+      kicker.textContent = '西大通知';
+      swuLine.append(kicker);
+
+      const srcMeta = document.createElement('span');
+      srcMeta.className = 'comp-row-swu-meta';
+      const pubShort = shortMonthDay(primarySwu.published_at);
+      srcMeta.textContent = pubShort ? `${primarySwu.source_name} · ${pubShort}` : primarySwu.source_name;
+      swuLine.append(srcMeta);
+
+      const swuLink = document.createElement('a');
+      swuLink.className = 'comp-row-swu-link';
+      swuLink.href = primarySwu.url;
+      swuLink.target = '_blank';
+      swuLink.rel = 'noopener noreferrer';
+      swuLink.title = primarySwu.title;
+      if (primarySwu.campus_only) {
+        swuLink.append(createLockIcon(), ' ');
+      }
+      const swuTitleSpan = document.createElement('span');
+      swuTitleSpan.textContent = primarySwu.title;
+      swuLink.append(swuTitleSpan);
+      const swuArrow = document.createElement('span');
+      swuArrow.className = 'ext-arrow';
+      swuArrow.setAttribute('aria-hidden', 'true');
+      swuArrow.textContent = ' ↗';
+      swuLink.append(swuArrow);
+      swuLine.append(swuLink);
+
+      if (primarySwu.campus_only) {
+        const lockNote = document.createElement('span');
+        lockNote.className = 'comp-row-swu-lock';
+        lockNote.textContent = '校内限定';
+        swuLine.append(lockNote);
+      }
+
+      if (comp.swu_notices.length > 1) {
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'comp-row-swu-more';
+        moreBtn.textContent = `+${comp.swu_notices.length - 1} 条`;
+        moreBtn.setAttribute('aria-label', `展开查看全部 ${comp.swu_notices.length} 条西大通知`);
+        moreBtn.addEventListener('click', () => {
+          setExpanded(true);
+        });
+        swuLine.append(moreBtn);
+      }
+
+      bodyCol.append(swuLine);
     }
 
+    // Column 3: Right action column
+    const actionsCol = document.createElement('div');
+    actionsCol.className = 'comp-row-actions';
+
+    const officialLink = document.createElement('a');
+    officialLink.className = 'comp-action-official';
+    officialLink.href = comp.official_url;
+    officialLink.target = '_blank';
+    officialLink.rel = 'noopener noreferrer';
+    officialLink.textContent = '官网 ↗';
+
+    actionsCol.append(officialLink, detailBtn);
+
+    mainGrid.append(timeCol, bodyCol, actionsCol);
+
+    // Populate Drawer Content (secondary metadata, schedule nodes, note, all SWU notices)
+    const drawerInner = document.createElement('div');
+    drawerInner.className = 'comp-row-drawer-inner';
+
+    const factsGrid = document.createElement('dl');
+    factsGrid.className = 'comp-drawer-facts';
+    const addFact = (label: string, value: string) => {
+      if (!value) return;
+      const item = document.createElement('div');
+      item.className = 'comp-fact';
+      const dt = document.createElement('dt');
+      dt.textContent = label;
+      const dd = document.createElement('dd');
+      dd.textContent = value;
+      item.append(dt, dd);
+      factsGrid.append(item);
+    };
+
+    addFact('主办单位', comp.organizer);
+    if (comp.audiences.length > 0) {
+      addFact('适用对象', comp.audiences.map((a) => AUDIENCE_LABELS[a]).join(' / '));
+    }
+    if (comp.team_size) {
+      addFact('参赛形式', comp.team_size);
+    }
+    addFact('重点学院', comp.colleges.length > 0 ? comp.colleges.join('、') : '全校适用');
+
+    const aliasList = [...new Set([comp.short_name, ...comp.aliases].filter((v): v is string => Boolean(v && v !== comp.name)))];
+    if (aliasList.length > 0) {
+      addFact('简称 / 别名', aliasList.join('、'));
+    }
+
+    // Confidence & verification fact
+    const confItem = document.createElement('div');
+    confItem.className = 'comp-fact';
+    const confDt = document.createElement('dt');
+    confDt.textContent = '信息来源';
+    const confDd = document.createElement('dd');
+    confDd.className = 'comp-fact-source';
     const confSpan = document.createElement('span');
     confSpan.className = `comp-confidence is-${comp.confidence}`;
     confSpan.textContent = CONFIDENCE_LABELS[comp.confidence];
@@ -1681,11 +2123,7 @@ function initCompetitionsPage() {
         confSpan.title = `最近核验：${updateFormat.format(checkedTs)}（北京时间）`;
       }
     }
-    metaList.append(confSpan);
-
-    const actions = document.createElement('div');
-    actions.className = 'comp-card-actions';
-
+    confDd.append(confSpan);
     if (comp.source_url && comp.source_url !== comp.official_url) {
       const srcLink = document.createElement('a');
       srcLink.className = 'comp-source-link';
@@ -1693,28 +2131,169 @@ function initCompetitionsPage() {
       srcLink.target = '_blank';
       srcLink.rel = 'noopener noreferrer';
       srcLink.textContent = '赛程来源 ↗';
-      actions.append(srcLink);
+      confDd.append(srcLink);
+    }
+    confItem.append(confDt, confDd);
+    factsGrid.append(confItem);
+    drawerInner.append(factsGrid);
+
+    // Complete Schedule Nodes
+    const scheduleNodes: { label: string; value: string; tone: string }[] = [];
+    if (comp.swu_deadline && Number.isFinite(deadlineTime(comp.swu_deadline))) {
+      const info = formatDeadlineCountdown(comp.swu_deadline, now);
+      scheduleNodes.push({
+        label: '西大校内截止',
+        value: `${comp.swu_deadline}（${info.countdown}）`,
+        tone: info.expired ? 'expired' : info.urgent ? 'urgent' : 'swu',
+      });
+    }
+    if (comp.registration_deadline && Number.isFinite(deadlineTime(comp.registration_deadline))) {
+      const info = formatDeadlineCountdown(comp.registration_deadline, now);
+      scheduleNodes.push({
+        label: '官网报名截止',
+        value: `${comp.registration_deadline}（${info.countdown}）`,
+        tone: info.expired ? 'expired' : info.urgent ? 'urgent' : 'official',
+      });
+    }
+    if (comp.competition_date && Number.isFinite(eventTime(comp.competition_date))) {
+      const timing = formatEventTiming(comp.competition_date, now);
+      scheduleNodes.push({
+        label: '比赛时间',
+        value: timing ? `${comp.competition_date}（${timing}）` : comp.competition_date,
+        tone: 'event',
+      });
+    }
+    if (comp.swu_event_date && comp.swu_event_date !== comp.competition_date && Number.isFinite(eventTime(comp.swu_event_date))) {
+      const timing = formatEventTiming(comp.swu_event_date, now);
+      scheduleNodes.push({
+        label: '校内选拔 / 培训',
+        value: timing ? `${comp.swu_event_date}（${timing}）` : comp.swu_event_date,
+        tone: 'event',
+      });
+    }
+    if (comp.typical_months.length > 0 || scheduleNodes.length === 0) {
+      scheduleNodes.push({
+        label: '常规赛期',
+        value: `${formatTypicalMonths(comp.typical_months)}${comp.season_label ? ` · ${comp.season_label} 赛季` : ''}`,
+        tone: 'seasonal',
+      });
     }
 
-    const cta = document.createElement('a');
-    cta.className = 'comp-official-cta';
-    cta.href = comp.official_url;
-    cta.target = '_blank';
-    cta.rel = 'noopener noreferrer';
-    cta.textContent = '赛事官网 ↗';
-    actions.append(cta);
+    const schedRow = document.createElement('div');
+    schedRow.className = 'comp-drawer-schedule';
+    for (const node of scheduleNodes) {
+      const item = document.createElement('span');
+      item.className = `comp-drawer-node is-${node.tone}`;
+      const k = document.createElement('span');
+      k.className = 'comp-node-k';
+      k.textContent = node.label;
+      const v = document.createElement('strong');
+      v.className = 'comp-node-v';
+      v.textContent = node.value;
+      item.append(k, v);
+      schedRow.append(item);
+    }
+    drawerInner.append(schedRow);
 
-    footer.append(metaList, actions);
-    card.append(footer);
+    if (comp.summary_note) {
+      const note = document.createElement('p');
+      note.className = 'comp-drawer-note';
+      const badge = document.createElement('span');
+      badge.className = 'ai-badge';
+      badge.textContent = '赛程动态';
+      const txt = document.createElement('span');
+      txt.textContent = comp.summary_note;
+      note.append(badge, ' ', txt);
+      drawerInner.append(note);
+    }
 
-    return card;
+    if (comp.swu_notices.length > 0) {
+      const swuWrap = document.createElement('div');
+      swuWrap.className = 'comp-drawer-swu';
+      const swuHeading = document.createElement('div');
+      swuHeading.className = 'comp-drawer-swu-head';
+      swuHeading.textContent = `关联西南大学校内通知（${comp.swu_notices.length} 条）`;
+      const swuList = document.createElement('ul');
+      swuList.className = 'comp-swu-list';
+      for (const n of comp.swu_notices) {
+        swuList.append(createSwuNoticeRow(n, now));
+      }
+      swuWrap.append(swuHeading, swuList);
+      drawerInner.append(swuWrap);
+    }
+
+    drawer.append(drawerInner);
+    row.append(mainGrid, drawer);
+    return row;
+  }
+
+  function renderLedger(sorted: readonly CompetitionItem[], rawQuery: string, now: number) {
+    if (sorted.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'comp-empty-note';
+      empty.textContent = '当前筛选下暂无匹配赛事。';
+      compListEl.replaceChildren(empty);
+      return;
+    }
+
+    const useGroups = sortMode === 'recommended'
+      && selectedStatus === 'all'
+      && !hasSwuOnly
+      && !deadlineWithin30d
+      && !rawQuery;
+
+    if (!useGroups) {
+      const listWrap = document.createElement('div');
+      listWrap.className = 'comp-group-rows';
+      listWrap.setAttribute('role', 'list');
+      sorted.forEach((comp, idx) => {
+        listWrap.append(createCompetitionRow(comp, now, idx));
+      });
+      compListEl.replaceChildren(listWrap);
+      return;
+    }
+
+    const groups: { key: string; title: string; items: CompetitionItem[] }[] = [
+      { key: 'open', title: '正在报名与近期可关注', items: sorted.filter((c) => c.status === 'open') },
+      { key: 'upcoming', title: '即将进入赛季', items: sorted.filter((c) => c.status === 'upcoming') },
+      { key: 'seasonal', title: '常规年度目录（按赛季参考）', items: sorted.filter((c) => c.status === 'seasonal' || c.status === 'closed') },
+    ];
+
+    const nodes: HTMLElement[] = [];
+    let rowCounter = 0;
+    for (const group of groups) {
+      if (group.items.length === 0) continue;
+      const section = document.createElement('div');
+      section.className = `comp-ledger-group is-${group.key}`;
+
+      const header = document.createElement('div');
+      header.className = 'comp-group-header';
+      const titleEl = document.createElement('h3');
+      titleEl.className = 'comp-group-title';
+      titleEl.textContent = group.title;
+      const countEl = document.createElement('span');
+      countEl.className = 'comp-group-count';
+      countEl.textContent = `${group.items.length} 项`;
+      header.append(titleEl, countEl);
+
+      const rowsWrap = document.createElement('div');
+      rowsWrap.className = 'comp-group-rows';
+      rowsWrap.setAttribute('role', 'list');
+      for (const comp of group.items) {
+        rowsWrap.append(createCompetitionRow(comp, now, rowCounter++));
+      }
+
+      section.append(header, rowsWrap);
+      nodes.push(section);
+    }
+
+    compListEl.replaceChildren(...nodes);
   }
 
   function createCampusExtraRow(extra: CampusExtraNotice, now: number): HTMLLIElement {
     const li = document.createElement('li');
     li.className = 'notice';
 
-    // Date card matching homepage
     const match = extra.published_at?.match(/^(\d{4})-(\d{2}-\d{2})/);
     const dateCard = document.createElement(extra.published_at ? 'time' : 'div');
     dateCard.className = extra.published_at ? 'notice-date-card' : 'notice-date-card is-missing';
@@ -1797,8 +2376,8 @@ function initCompetitionsPage() {
     return li;
   }
 
-  function renderCampusExtras(terms: string[], now: number) {
-    if (!payload) return;
+  function renderCampusExtras(terms: string[], now: number): CampusExtraNotice[] {
+    if (!payload) return [];
     const extras = terms.length > 0
       ? payload.campus_extras.filter((item) => {
           const hay = [item.title, item.source_name, item.college || '', item.summary || ''].join(' ').toLowerCase();
@@ -1810,6 +2389,7 @@ function initCompetitionsPage() {
     campusExtrasEmpty.hidden = extras.length > 0;
     campusExtrasList.hidden = extras.length === 0;
     campusExtrasList.replaceChildren(...extras.map((item) => createCampusExtraRow(item, now)));
+    return extras;
   }
 
   function selectCalDay(ymd: string, opts: { scrollToAgenda?: boolean } = {}) {
@@ -1865,7 +2445,6 @@ function initCompetitionsPage() {
       : '本月 0 项日程';
     calToday.classList.toggle('is-current', calendarMonth === todayYm && selectedCalDate === todayYmd);
 
-    // Grid
     const parsed = parseYm(calendarMonth) ?? parseYm(todayYm)!;
     const { year, month } = parsed;
     const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
@@ -2008,7 +2587,6 @@ function initCompetitionsPage() {
     }
     calGrid.replaceChildren(...weekRows);
 
-    // Day Detail
     const selLabel = formatDateLabel(selectedCalDate, todayYmd);
     const selEvents = eventsByDate.get(selectedCalDate) ?? [];
 
@@ -2046,7 +2624,6 @@ function initCompetitionsPage() {
       calDayDetail.replaceChildren(detailHead, ul);
     }
 
-    // Month chronological list
     const mHead = document.createElement('div');
     mHead.className = 'cal-month-list-head';
     const mTitle = document.createElement('h4');
@@ -2151,7 +2728,7 @@ function initCompetitionsPage() {
     if (ev.competition) {
       const trackTag = document.createElement('span');
       trackTag.className = 'notice-tag';
-      trackTag.textContent = trackLabels.get(ev.competition.track) || ev.competition.track;
+      trackTag.textContent = SHORT_TRACK_LABELS[ev.competition.track] || trackLabels.get(ev.competition.track) || ev.competition.track;
       meta.append(trackTag);
 
       const orgTag = document.createElement('span');
@@ -2177,7 +2754,7 @@ function initCompetitionsPage() {
     if (selectedTrack !== 'all') params.set('track', selectedTrack);
     if (selectedTag) params.set('tag', selectedTag);
     if (selectedStatus !== 'all') params.set('status', selectedStatus);
-    if (sortMode !== 'deadline') params.set('sort', sortMode);
+    if (sortMode !== 'recommended') params.set('sort', sortMode);
     if (hasSwuOnly) params.set('swu', '1');
     if (deadlineWithin30d) params.set('d30', '1');
     if (relatedOnly) params.set('related', '1');
@@ -2218,11 +2795,13 @@ function initCompetitionsPage() {
     if (month && parseYm(month)) calendarMonth = month;
     const view = params.get('view');
     selectView(view === 'calendar' ? 'calendar' : 'list');
+    syncStatusButtons();
     updateSearchUi();
   }
 
   function applyFilters() {
     updateSearchUi();
+    syncStatusButtons();
     if (loading || !payload) return;
 
     const now = Date.now();
@@ -2233,7 +2812,6 @@ function initCompetitionsPage() {
     renderProfileBanner(terms, now);
     renderTrackPills(terms, now);
     renderTagPills(terms, now);
-    renderActionToggles(terms, now);
     renderActiveFilters(rawQuery);
 
     const matched = payload.competitions.filter((comp) =>
@@ -2245,17 +2823,16 @@ function initCompetitionsPage() {
       catalogOrder,
     });
 
+    const filteredExtras = renderCampusExtras(terms, now);
     const includeExtrasInCalendar = selectedTrack === 'all' && !selectedTag && !relatedOnly && !hasSwuOnly;
-    const filteredExtras = includeExtrasInCalendar
-      ? payload.campus_extras.filter((extra) => {
-          if (terms.length === 0) return true;
-          const hay = [extra.title, extra.source_name, extra.college || '', extra.summary || ''].join(' ').toLowerCase();
-          return terms.every((t) => hay.includes(t));
-        })
-      : [];
-
-    const calEvents = extractCompetitionCalendarEvents(sorted, filteredExtras, scheduleFilter);
+    const calEvents = extractCompetitionCalendarEvents(
+      sorted,
+      includeExtrasInCalendar ? filteredExtras : [],
+      scheduleFilter,
+    );
     calViewCount.textContent = String(calEvents.length);
+
+    renderSpotlight(sorted, filteredExtras, now);
 
     if (viewMode === 'calendar') {
       resultsHeading.textContent = '竞赛月历';
@@ -2273,17 +2850,9 @@ function initCompetitionsPage() {
         : '没有符合筛选条件的学科竞赛，可尝试放宽条件或查看下方校内特色竞赛。';
       calPanel.hidden = true;
       compListEl.hidden = false;
-      if (sorted.length === 0) {
-        const empty = document.createElement('p');
-        empty.className = 'comp-empty-note';
-        empty.textContent = '当前筛选下暂无匹配赛事。';
-        compListEl.replaceChildren(empty);
-      } else {
-        compListEl.replaceChildren(...sorted.map((comp) => createCompetitionCard(comp, now)));
-      }
+      renderLedger(sorted, rawQuery, now);
     }
 
-    renderCampusExtras(terms, now);
     syncUrl();
   }
 
@@ -2303,10 +2872,23 @@ function initCompetitionsPage() {
       catalogOrder = new Map(payload.competitions.map((c, idx) => [c.id, idx]));
 
       disclaimerText.textContent = payload.disclaimer;
+
+      const openCount = payload.competitions.filter((c) => c.status === 'open').length;
+      const upcomingCount = payload.competitions.filter((c) => c.status === 'upcoming').length;
+      kpiActiveVal.textContent = String(payload.stats.open_or_upcoming);
+      kpiActiveSub.textContent = openCount > 0
+        ? `${openCount} 项报名中 · ${upcomingCount} 项将开赛`
+        : `${upcomingCount} 项近期将开赛`;
+
+      const swuTotal = payload.stats.with_swu_notice + payload.stats.campus_extras;
+      kpiSwuVal.textContent = String(swuTotal);
+      kpiSwuSub.textContent = `${payload.stats.with_swu_notice} 项关联通知 · ${payload.stats.campus_extras} 项校内赛`;
+
       kpiTotalVal.textContent = String(payload.stats.total_catalog);
-      kpi30dVal.textContent = String(payload.stats.upcoming_deadlines_30d);
-      kpiSwuVal.textContent = String(payload.stats.with_swu_notice);
       kpiExtrasVal.textContent = String(payload.stats.campus_extras);
+
+      const allCalEvents = extractCompetitionCalendarEvents(payload.competitions, payload.campus_extras, 'all');
+      kpiCalVal.textContent = String(allCalEvents.length);
 
       if (result.sample) {
         syncStatus.textContent = '本地示例数据';
@@ -2316,7 +2898,7 @@ function initCompetitionsPage() {
           const timeEl = document.createElement('time');
           timeEl.dateTime = new Date(ts).toISOString();
           timeEl.textContent = `${updateFormat.format(ts)}（北京时间）`;
-          syncStatus.replaceChildren('竞赛数据更新 ', timeEl);
+          syncStatus.replaceChildren('更新于 ', timeEl);
         }
       }
 
@@ -2332,11 +2914,13 @@ function initCompetitionsPage() {
     searchInput.value = '';
     selectedTrack = 'all';
     selectedTag = '';
-    selectStatus('all');
+    selectedStatus = 'all';
     hasSwuOnly = false;
     deadlineWithin30d = false;
     relatedOnly = false;
+    selectSort('recommended');
     selectSchedule('all');
+    syncStatusButtons();
     applyFilters();
   }
 
@@ -2360,14 +2944,21 @@ function initCompetitionsPage() {
 
   for (const btn of statusButtons) {
     btn.addEventListener('click', () => {
-      selectStatus(btn.dataset.status || 'all');
+      const mode = btn.dataset.statusMode || 'all';
+      if (mode === 'swu') {
+        selectedStatus = 'all';
+        hasSwuOnly = true;
+      } else {
+        hasSwuOnly = false;
+        selectStatus(mode);
+      }
       applyFilters();
     });
   }
 
   for (const btn of sortButtons) {
     btn.addEventListener('click', () => {
-      selectSort(btn.dataset.sort || 'deadline');
+      selectSort(btn.dataset.sort || 'recommended');
       applyFilters();
     });
   }
@@ -2387,41 +2978,23 @@ function initCompetitionsPage() {
     });
   }
 
-  swuOnlyBtn.addEventListener('click', () => {
-    hasSwuOnly = !hasSwuOnly;
-    applyFilters();
-  });
-
-  deadline30dBtn.addEventListener('click', () => {
-    deadlineWithin30d = !deadlineWithin30d;
-    applyFilters();
-  });
-
-  preferRelatedBtn.addEventListener('click', () => {
-    preferRelated = !preferRelated;
-    applyFilters();
-  });
-
   relatedOnlyBtn.addEventListener('click', () => {
     relatedOnly = !relatedOnly;
     applyFilters();
   });
 
-  kpiTotalBtn.addEventListener('click', () => {
-    resetAllFilters();
-    selectView('list');
+  spotlightToggle.addEventListener('click', () => {
+    spotlightExpanded = !spotlightExpanded;
     applyFilters();
-    boardSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
-  kpi30dBtn.addEventListener('click', () => {
-    deadlineWithin30d = !deadlineWithin30d;
-    if (deadlineWithin30d) {
-      selectSort('deadline');
-      if (viewMode !== 'list') selectView('list');
-    }
+  kpiActiveBtn.addEventListener('click', () => {
+    const nextActive = selectedStatus !== 'active';
+    selectedStatus = nextActive ? 'active' : 'all';
+    hasSwuOnly = false;
+    if (nextActive && viewMode !== 'list') selectView('list');
     applyFilters();
-    if (deadlineWithin30d) {
+    if (nextActive) {
       boardSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   });
@@ -2429,13 +3002,22 @@ function initCompetitionsPage() {
   kpiSwuBtn.addEventListener('click', () => {
     hasSwuOnly = !hasSwuOnly;
     if (hasSwuOnly) {
+      selectedStatus = 'all';
       selectSort('swu');
       if (viewMode !== 'list') selectView('list');
     }
     applyFilters();
     if (hasSwuOnly) {
-      boardSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const target = spotlightSection.hidden ? boardSection : spotlightSection;
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  });
+
+  kpiTotalBtn.addEventListener('click', () => {
+    resetAllFilters();
+    selectView('list');
+    applyFilters();
+    boardSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   kpiExtrasBtn.addEventListener('click', () => {
