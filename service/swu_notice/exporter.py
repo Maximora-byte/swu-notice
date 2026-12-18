@@ -1,5 +1,6 @@
 import json
 import os
+import stat
 import tempfile
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
@@ -158,11 +159,30 @@ def calendar(notices):
 
 
 def atomic_write(path, payload):
+    previous = None
+    if path.name in ('notices.json', 'sources.json'):
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            if stat.S_ISREG(info.st_mode):
+                previous = info.st_mtime_ns // 1_000_000_000
+                mode_ok = os.name == 'nt' or stat.S_IMODE(info.st_mode) == 0o644
+                if mode_ok and info.st_size == len(payload) and path.read_bytes() == payload:
+                    return
+
     handle = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
     temporary_path = handle.name
     try:
         with handle:
             handle.write(payload)
+        # Nginx uses whole-second mtime and size for static ETags. Advance even
+        # across size changes so A -> B -> C cannot reuse A's validator for C.
+        if previous is not None:
+            current = os.stat(temporary_path)
+            if current.st_mtime_ns // 1_000_000_000 <= previous:
+                os.utime(temporary_path, ns=(current.st_atime_ns, (previous + 1) * 1_000_000_000))
         os.chmod(temporary_path, 0o644)
         os.replace(temporary_path, path)
     finally:
@@ -251,8 +271,8 @@ def export(storage, sources, directory):
                   'last_ok_at': states.get(source['id'])} for source in sources
                  if source.get('enabled', True) and source['id'] not in private_sources]
         files = {
-            'notices.json': json.dumps(notices, ensure_ascii=False, indent=2).encode(),
-            'sources.json': json.dumps(index, ensure_ascii=False, indent=2).encode(),
+            'notices.json': json.dumps(notices, ensure_ascii=False, separators=(',', ':')).encode(),
+            'sources.json': json.dumps(index, ensure_ascii=False, separators=(',', ':')).encode(),
             'rss.xml': rss(notices),
             'ddl.ics': calendar(notices),
         }

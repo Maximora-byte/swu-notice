@@ -74,6 +74,43 @@ class ExportTest(unittest.TestCase):
             self.assertNotIn('mcp_url', no_base)
             self.assertNotIn('/mcp', no_base_llms)
 
+    def test_public_json_is_compact_and_unchanged_indexes_are_not_replaced(self):
+        self.storage.record_source(SOURCE, [
+            self.record('公开通知', 'https://swu.edu.cn/a'),
+            self.record('校内通知', 'https://swu.edu.cn/b', campus_only=True, summary='private-body'),
+        ])
+        export(self.storage, [SOURCE], self.output)
+        indexes = [self.output / name for name in ('notices.json', 'sources.json')]
+        for path in indexes:
+            data = path.read_bytes()
+            self.assertEqual(data, json.dumps(json.loads(data), ensure_ascii=False, separators=(',', ':')).encode())
+            self.assertNotIn(b'private-', data)
+            os.utime(path, (1000000000, 1000000000))
+        with patch('swu_notice.exporter.os.replace', wraps=os.replace) as replace:
+            export(self.storage, [SOURCE], self.output)
+        replaced = [call.args[1] for call in replace.call_args_list]
+        self.assertEqual(replaced[-1], self.output / 'metadata.json')
+        for path in indexes:
+            self.assertNotIn(path, replaced)
+            self.assertEqual(path.stat().st_mtime, 1000000000)
+
+    def test_public_json_replacements_advance_nginx_validator_even_with_equal_size(self):
+        self.output.mkdir()
+        path = self.output / 'notices.json'
+        atomic_write(path, b'[1]')
+        # Simulate two more publications before the previous mtime second ends.
+        previous = int(path.stat().st_mtime) + 5
+        os.utime(path, (previous, previous))
+        for data in (b'[2]', b'[3]'):
+            atomic_write(path, data)
+            self.assertEqual(path.read_bytes(), data)
+            self.assertGreater(int(path.stat().st_mtime), previous)
+            previous = int(path.stat().st_mtime)
+        with patch('swu_notice.exporter.os.replace', side_effect=OSError), self.assertRaises(OSError):
+            atomic_write(path, b'[4]')
+        self.assertEqual(path.read_bytes(), b'[3]')
+        self.assertEqual(list(self.output.iterdir()), [path])
+
     def test_export_timestamp_updates_only_after_all_public_files_succeed(self):
         first = datetime(2026, 12, 10, 12, 34, 56, tzinfo=timezone.utc)
         second = first + timedelta(hours=1)
