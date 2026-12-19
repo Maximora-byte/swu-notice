@@ -11,6 +11,9 @@ DATA_DIR="${DATA_DIR:-/var/lib/swu-notice/data}"
 DB_PATH="${DB_PATH:-/var/lib/swu-notice/data/swu_notice.db}"
 PUBLIC_DIR="${PUBLIC_DIR:-/srv/swu-notice/public}"
 WEMPRSS_COMPOSE="${WEMPRSS_COMPOSE:-/opt/we-mp-rss/docker-compose.yaml}"
+ATRUST_COMPOSE="${ATRUST_COMPOSE:-/opt/swu-atrust/docker-compose.yaml}"
+ATRUST_CONTAINER="${ATRUST_CONTAINER:-swu-atrust}"
+ATRUST_STATE_FILE="${ATRUST_STATE_FILE:-/var/lib/swu-notice/atrust-keepalive.json}"
 DWS_HOME="${DWS_HOME:-/var/lib/swu-notice}"
 DWS_CONFIG_DIR="${DWS_CONFIG_DIR:-/var/lib/swu-notice/dws/config}"
 DWS_KEYCHAIN_DIR="${DWS_KEYCHAIN_DIR:-/var/lib/swu-notice/dws/keychain}"
@@ -859,6 +862,58 @@ cmd_wechat() {
   echo "提示: 扫码并添加订阅后，服务会通过 WEMPRSS_BASE_URL (默认 http://127.0.0.1:8001) 自动同步 /feed/all.json。"
 }
 
+cmd_atrust() {
+  require_root
+  if command -v docker >/dev/null 2>&1; then
+    local running
+    running="$(docker inspect -f '{{.State.Running}}' "${ATRUST_CONTAINER}" 2>/dev/null || echo false)"
+    if [[ "${running}" != "true" ]]; then
+      if [[ -f "${ATRUST_COMPOSE}" ]]; then
+        echo "正在启动 ${ATRUST_CONTAINER} 容器 (${ATRUST_COMPOSE})..."
+        docker compose -f "${ATRUST_COMPOSE}" up -d
+      else
+        echo "正在启动 ${ATRUST_CONTAINER} 容器..."
+        docker start "${ATRUST_CONTAINER}" >/dev/null
+      fi
+    else
+      echo "${ATRUST_CONTAINER} 容器运行中。"
+    fi
+  else
+    echo "警告: 未安装 docker，无法检查 ${ATRUST_CONTAINER} 容器。" >&2
+  fi
+
+  if systemctl list-unit-files swu-atrust-novnc.service >/dev/null 2>&1; then
+    if ! systemctl is-active --quiet swu-atrust-novnc.service; then
+      echo "正在启动 swu-atrust-novnc.service..."
+      systemctl start swu-atrust-novnc.service
+    fi
+    echo "swu-atrust-novnc.service: $(systemctl is-active swu-atrust-novnc.service 2>/dev/null || echo unknown)"
+  fi
+
+  if [[ -r "${ATRUST_STATE_FILE}" ]]; then
+    echo ""
+    echo "最近一次 aTrust 保活状态 (${ATRUST_STATE_FILE}):"
+    "$(python_bin)" - "${ATRUST_STATE_FILE}" <<'PY'
+import json, sys
+try:
+    data = json.loads(open(sys.argv[1], encoding="utf-8").read())
+except Exception as exc:
+    print(f"  - 读取失败: {exc}")
+    sys.exit(0)
+print(f"  - campus_status: {data.get('campus_status')}")
+print(f"  - checked_at: {data.get('checked_at')}")
+print(f"  - active_probe: {data.get('active_probe')}")
+print(f"  - xtunnel_ok/socks_ok/http_ok: {data.get('xtunnel_ok')}/{data.get('socks_ok')}/{data.get('http_ok')}")
+PY
+  fi
+
+  echo ""
+  echo "本地 noVNC / VNC 及回调端口转发:"
+  echo "  ssh -N -L 6080:127.0.0.1:6080 -L 54631:127.0.0.1:54631 -L 5901:127.0.0.1:5901 <server>"
+  echo "  noVNC 网页: http://127.0.0.1:6080/vnc.html"
+  echo "  VNC 客户端: 127.0.0.1:5901"
+}
+
 cmd_test_mail() {
   run_py_module test-mail
 }
@@ -900,6 +955,7 @@ cmd_help() {
   repair-titles        修复历史截断或异常的通知标题
   reclassify           重分类公开通知分类与性质并重新导出公开数据
   wechat               启动/探测 we-mp-rss 并显示 SSH 转发与推荐公众号
+  atrust               启动/检查 swu-atrust 与 noVNC 状态并显示登录转发提示
   test-mail            发送测试邮件验证 SMTP 配置
   logs [LINES]         查看 swu-notice 服务日志（默认 80 行）
   restart              重启 swu-notice（及 we-mp-rss）并输出 status
@@ -936,6 +992,9 @@ main() {
       ;;
     wechat)
       cmd_wechat "$@"
+      ;;
+    atrust)
+      cmd_atrust "$@"
       ;;
     test-mail)
       cmd_test_mail "$@"

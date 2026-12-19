@@ -3,6 +3,8 @@ name: swu-notice
 services:
   atrust:
     image: ${ATRUST_IMAGE:-hagb/docker-atrust:latest}
+    hostname: ${ATRUST_HOSTNAME:-swu-atrust}
+    mac_address: ${ATRUST_MAC_ADDRESS:-02:42:ac:11:00:57}
     restart: unless-stopped
     devices:
       - /dev/net/tun:/dev/net/tun
@@ -12,10 +14,12 @@ services:
       net.ipv4.conf.default.route_localnet: "1"
     environment:
       PASSWORD: ${ATRUST_VNC_PASSWORD:?Set ATRUST_VNC_PASSWORD}
+      FAKE_HWADDR: ${ATRUST_MAC_ADDRESS:-02:42:ac:11:00:57}
       URLWIN: "1"
       TZ: Asia/Shanghai
     volumes:
       - atrust_data:/root
+      - atrust_sangfor_data:/usr/share/sangfor/.aTrust
     ports:
       - "127.0.0.1:54631:54631"
       - "127.0.0.1:5901:5901"
@@ -53,6 +57,7 @@ services:
       ATRUST_PROXY_URL: ${ATRUST_PROXY_URL-http://atrust:8888}
       ATRUST_PROBE_URL: ${ATRUST_PROBE_URL:-https://www.swu.edu.cn/tzgg.htm}
       ATRUST_ERROR_THRESHOLD: ${ATRUST_ERROR_THRESHOLD:-4}
+      WEMPRSS_ERROR_THRESHOLD: ${WEMPRSS_ERROR_THRESHOLD:-2}
       WEMPRSS_BASE_URL: ${WEMPRSS_BASE_URL-http://we-mp-rss:8001}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:4321}
       FETCH_INTERVAL_MINUTES: ${FETCH_INTERVAL_MINUTES:-30}
@@ -125,6 +130,7 @@ services:
 
 volumes:
   atrust_data:
+  atrust_sangfor_data:
   wemprss_data:
   swu_data:
   dws_config:

@@ -638,7 +638,8 @@ def main(argv=None):
                           wemprss_base_url=os.getenv('WEMPRSS_BASE_URL') or None,
                           interval_seconds=settings.keepalive_seconds,
                           feishu_auth=(lambda: feishu_adapter(settings).auth_status()) if settings.feishu_enabled else None,
-                          atrust_error_threshold=settings.atrust_error_threshold)
+                          atrust_error_threshold=settings.atrust_error_threshold,
+                          wemprss_error_threshold=settings.wemprss_error_threshold)
     if args.command == 'keepalive-once':
         print(json.dumps(keepalive.run(force=True), ensure_ascii=False, indent=2))
         return 0

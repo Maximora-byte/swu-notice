@@ -26,6 +26,7 @@ class Settings:
         self.fetch_minutes = int(os.getenv("FETCH_INTERVAL_MINUTES", "30"))
         self.keepalive_seconds = int(os.getenv("KEEPALIVE_INTERVAL_SECONDS", "600"))
         self.atrust_error_threshold = max(2, int(os.getenv("ATRUST_ERROR_THRESHOLD", "4")))
+        self.wemprss_error_threshold = max(2, int(os.getenv("WEMPRSS_ERROR_THRESHOLD", "2")))
         self.ai_backfill_batch = max(0, int(os.getenv("AI_BACKFILL_BATCH", "15")))
         self.proxy_url = os.getenv("ATRUST_PROXY_URL") or None
         self.dws_enabled = os.getenv('DWS_ENABLED', '').strip().lower() == 'true'

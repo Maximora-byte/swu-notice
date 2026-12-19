@@ -264,6 +264,39 @@ class KeepaliveTests(unittest.TestCase):
         self.assertEqual(2, e2["fail_count"])
         self.assertEqual(["西大通知 aTrust 登录已失效"], [a[1] for a in self.alerts])
 
+    def test_wechat_probe_requires_consecutive_failures_before_alerting(self):
+        self.session["enabled"] = False
+        responses = iter([
+            httpx.Response(503),
+            httpx.Response(200, text='<rss version="2.0"><channel /></rss>'),
+            httpx.Response(503),
+            httpx.Response(503),
+        ])
+        keepalive = self.keepalive(
+            lambda _request: next(responses),
+            wemprss_base_url="http://we-mp-rss:8001",
+            wemprss_error_threshold=2,
+        )
+        r1 = keepalive.run(force=True)["wemprss"]
+        self.assertEqual("error", r1["status"])
+        self.assertEqual(1, r1["fail_count"])
+        self.assertEqual([], self.alerts)
+
+        r2 = keepalive.run(force=True)["wemprss"]
+        self.assertEqual("active", r2["status"])
+        self.assertEqual(0, r2["fail_count"])
+        self.assertEqual([], self.alerts)
+
+        r3 = keepalive.run(force=True)["wemprss"]
+        self.assertEqual("error", r3["status"])
+        self.assertEqual(1, r3["fail_count"])
+        self.assertEqual([], self.alerts)
+
+        r4 = keepalive.run(force=True)["wemprss"]
+        self.assertEqual("error", r4["status"])
+        self.assertEqual(2, r4["fail_count"])
+        self.assertEqual(["wemprss"], [alert[0] for alert in self.alerts])
+
 
 if __name__ == "__main__":
     unittest.main()

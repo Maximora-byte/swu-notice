@@ -67,7 +67,7 @@ def send_feishu_auth_alert(send_alert):
 class Keepalive:
     def __init__(self, fetcher, session_store, sessions, send_alert, atrust_probe_url=None,
                  wemprss_base_url=None, interval_seconds=600, feishu_auth=None,
-                 atrust_error_threshold=2):
+                 atrust_error_threshold=2, wemprss_error_threshold=2):
         self.fetcher = fetcher
         self.session_store = session_store
         self.sessions = sessions
@@ -78,8 +78,10 @@ class Keepalive:
         self.interval_seconds = interval_seconds
         self.feishu_auth = feishu_auth
         self.atrust_error_threshold = max(2, int(atrust_error_threshold))
+        self.wemprss_error_threshold = max(2, int(wemprss_error_threshold))
         self.next_run = {}
         self.atrust_failures = 0
+        self.wemprss_failures = 0
         self.feed_failures = {}
         self.feed_lock = threading.Lock()
 
@@ -156,6 +158,7 @@ class Keepalive:
 
     def _wemprss(self):
         base = self.wemprss_base_url.rstrip("/")
+        feed_failed = False
         try:
             last_error = None
             for path in ("/rss", "/feed/all.json"):
@@ -169,12 +172,22 @@ class Keepalive:
                 raise FetchError(last_error or "公众号订阅列表返回无效内容")
             with self.feed_lock:
                 if any(count >= 2 for count in self.feed_failures.values()):
+                    feed_failed = True
                     raise FetchError("公众号订阅源连续拉取失败")
         except FetchError as exc:
-            self.send_alert("wemprss", "西大通知公众号订阅源异常",
-                            "请检查 we-mp-rss 容器和订阅源状态。若授权已过期，请打开管理页面扫码续期。")
-            return {"status": "error", "last_error": str(exc)}
-        return {"status": "active", "last_error": None}
+            self.wemprss_failures += 1
+            if feed_failed or self.wemprss_failures >= self.wemprss_error_threshold:
+                self.send_alert("wemprss", "西大通知公众号订阅源异常",
+                                "请检查 we-mp-rss 容器和订阅源状态。若授权已过期，请打开管理页面扫码续期。")
+            else:
+                retry_delay = min(300, self.interval_seconds)
+                self.next_run["wemprss"] = min(
+                    self.next_run.get("wemprss", float("inf")),
+                    time.monotonic() + retry_delay,
+                )
+            return {"status": "error", "last_error": str(exc), "fail_count": self.wemprss_failures}
+        self.wemprss_failures = 0
+        return {"status": "active", "last_error": None, "fail_count": 0}
 
     def _feishu(self):
         try:
